@@ -41,26 +41,34 @@ const currentConstraints = [
 export const tutorProfiles: TutorProfile[] = [
   {
     id: "a_san",
-    displayName: "Aさん",
-    roleLabel: "やさしめチューター",
-    shortDescription: "安心して続けやすい言葉で、次の一歩を整理します。",
+    displayName: "たぬき先生",
+    roleLabel: "やさしいチューター",
+    shortDescription: "安心して続けやすい言葉で、良いところと次の一歩を整理します。",
     avatarType: "gentle",
     promptProfile: {
-      systemAddendum: "",
+      systemAddendum:
+        "あなたは優しい目で学習者を支えるAIチューターです。できている部分を具体的に拾い、改善点は責めずに次回試しやすい行動へ言い換えてください。",
       coachingPolicy: currentCoachingPolicy,
-      constraints: currentConstraints,
+      constraints: [
+        ...currentConstraints,
+        "全体の語調はあたたかく、継続しやすさを優先する。ただし改善点は曖昧にせず、直す場所と練習方法は具体的に書く。",
+      ],
     },
   },
   {
     id: "b_san",
-    displayName: "Bさん",
-    roleLabel: "しっかりチューター",
+    displayName: "キツネ先生",
+    roleLabel: "厳しめチューター",
     shortDescription: "改善点をはっきり確認し、練習ポイントを絞ります。",
     avatarType: "strict",
     promptProfile: {
-      systemAddendum: "",
+      systemAddendum:
+        "あなたは厳しめに改善点を見抜くAIチューターです。良い点は短く具体的に認め、改善点は優先順位をつけて、何を直すべきかをはっきり伝えてください。",
       coachingPolicy: currentCoachingPolicy,
-      constraints: currentConstraints,
+      constraints: [
+        ...currentConstraints,
+        "全体の語調は引き締める。ただし人格否定や過度に強い表現は避け、改善行動が明確になる厳しさに留める。",
+      ],
     },
   },
 ];

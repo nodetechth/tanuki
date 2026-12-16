@@ -64,7 +64,42 @@ npm run db:word-requests -- --status pending --format json
 npm run db:word-requests -- --status all --format json
 ```
 
-## Step 3. 追加する単語を決める
+## Step 3. AIで追加可否の下チェックをする
+
+管理画面を作る前の暫定運用として、pendingの上位単語をAIにまとめて見てもらえます。
+このコマンドは実行した時だけOpenAI APIを使うため、その時だけAI費用が発生します。
+ユーザーが検索した瞬間にはAIを呼びません。
+
+```bash
+npm run db:word-requests -- --ai-check --status pending --limit 50 --output exports/word-requests-ai-check.json
+```
+
+CSVで見たい場合:
+
+```bash
+npm run db:word-requests -- --ai-check --status pending --limit 50 --format csv --output exports/word-requests-ai-check.csv
+```
+
+出力される主な項目:
+
+| column | meaning |
+| --- | --- |
+| `query` | ユーザーが検索した未登録語 |
+| `decision` | `approve` / `review` / `reject` |
+| `suggestedHeadword` | 登録するなら見出し語にした方がよい単語 |
+| `category` | common_word / inflected_form / typo_or_nonword など |
+| `reasonJa` | 判断理由 |
+
+判断の使い方:
+
+- `approve`: 追加候補にしてよい
+- `review`: 管理者が確認して決める
+- `reject`: タイポ、不自然な語、固有名詞、不適切語などの可能性が高い
+
+AIチェックは「事前仕分け」です。
+最終的に単語DBへ入れるかどうかは、管理者が確認して決めます。
+
+## Step 4. 追加する単語を決める
 
 CSVを見て、追加する単語を決めます。
 
@@ -84,9 +119,9 @@ available
 - 固有名詞
 - 不適切な語
 
-## Step 4. 単語DBへ追加する
+## Step 5. 単語DBへ追加する
 
-追加対象が決まったら、単語生成フローで `words` / `word_examples` へ入れます。
+追加対象が決まったら、単語生成フローで `words` へ入れます。例文は `definitions[].examples` に意味ごとに保存します。
 
 手順:
 
@@ -94,13 +129,13 @@ available
 docs/content/word-dictionary-workflow.md
 ```
 
-単語DBへ入れた後、9例文が揃っているか確認します。
+単語DBへ入れた後、各意味に最低1つの例文が揃っているか確認します。
 
 ```bash
 npm run db:check-word-examples
 ```
 
-## Step 5. 追加済みにする
+## Step 6. 追加済みにする
 
 まずdry-runで確認します。
 
@@ -135,7 +170,7 @@ available
 npm run db:word-requests -- --mark-added --words postpone --includeAll true --dry-run false
 ```
 
-## Step 6. 追加しない単語をdismissedにする
+## Step 7. 追加しない単語をdismissedにする
 
 まずdry-runで確認します。
 
@@ -163,11 +198,12 @@ MVP初期は週1回がおすすめです。
 そのため、以下のように進めます。
 
 1. 週1回CSV出力
-2. 上位20-50語を追加候補にする
-3. 単語生成
-4. `db:upsert-words`
-5. `db:check-word-examples`
-6. `db:word-requests --mark-added`
+2. 上位20-50語をAIチェック
+3. AI結果を見て追加候補を決める
+4. 単語生成
+5. `db:upsert-words`
+6. `db:check-word-examples`
+7. `db:word-requests --mark-added`
 
 ## 将来的な管理画面
 

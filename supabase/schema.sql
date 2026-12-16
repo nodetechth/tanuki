@@ -55,8 +55,21 @@ create table if not exists public.feedback (
 
 create table if not exists public.user_billing (
   user_id uuid primary key references auth.users(id) on delete cascade,
+  subscription_provider text not null default 'none'
+    check (subscription_provider in ('none', 'stripe', 'apple', 'google')),
   stripe_customer_id text unique,
   stripe_subscription_id text unique,
+  apple_original_transaction_id text unique,
+  apple_transaction_id text,
+  apple_product_id text,
+  apple_environment text,
+  apple_purchase_token text,
+  apple_last_synced_at timestamptz,
+  google_purchase_token text unique,
+  google_order_id text,
+  google_product_id text,
+  google_base_plan_id text,
+  google_last_synced_at timestamptz,
   subscription_status text not null default 'none',
   trial_ends_at timestamptz,
   current_period_ends_at timestamptz,
@@ -77,6 +90,52 @@ create table if not exists public.admin_users (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.user_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  english_level text not null default 'intermediate'
+    check (english_level in ('beginner', 'intermediate', 'advanced')),
+  learning_purpose text not null default 'business'
+    check (learning_purpose in ('casual', 'business')),
+  preferred_study_time text
+    check (preferred_study_time is null or preferred_study_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  study_reminder_enabled boolean not null default false,
+  expo_push_token text,
+  onboarding_completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.support_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  email text,
+  category text not null default 'other'
+    check (category in ('bug', 'login', 'billing', 'assessment', 'word', 'other')),
+  message text not null check (char_length(message) between 1 and 3000),
+  error_code text,
+  app_platform text not null default 'mobile'
+    check (app_platform in ('mobile', 'web')),
+  app_version text,
+  device_info text,
+  status text not null default 'open'
+    check (status in ('open', 'in_progress', 'resolved', 'closed')),
+  admin_notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.support_request_attachments (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.support_requests(id) on delete cascade,
+  storage_bucket text not null default 'support-attachments',
+  storage_path text not null,
+  file_name text not null,
+  mime_type text not null,
+  file_size integer,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.listening_articles (
   id text primary key,
   content_type text not null default 'listening'
@@ -86,16 +145,90 @@ create table if not exists public.listening_articles (
   level_label text not null,
   title text not null,
   description text not null,
+  image_url text,
+  image_alt text,
   body jsonb not null default '[]'::jsonb,
   read_time_minutes integer not null default 2,
   word_count integer not null default 0,
   wpm integer,
   audio_url text,
   audio_sources jsonb not null default '{}'::jsonb,
+  shadowing_focus jsonb not null default '[]'::jsonb,
   published_at date not null default current_date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.listening_articles
+  drop constraint if exists listening_articles_shadowing_focus_count_check;
+
+alter table public.listening_articles
+  add constraint listening_articles_shadowing_focus_count_check
+  check (
+    content_type <> 'shadowing'
+    or (
+      jsonb_typeof(shadowing_focus) = 'array'
+      and jsonb_array_length(shadowing_focus) between 2 and 4
+    )
+  );
+
+create or replace function public.shadowing_focus_is_valid(value jsonb)
+returns boolean
+language sql
+immutable
+as $$
+  select
+    jsonb_typeof(value) = 'array'
+    and jsonb_array_length(value) between 2 and 4
+    and not exists (
+      select 1
+      from jsonb_array_elements(value) as item(value)
+      where not (
+        jsonb_typeof(item.value) = 'object'
+        and item.value ? 'type'
+        and item.value ? 'title'
+        and (item.value ? 'targetText' or item.value ? 'target_text')
+        and item.value ? 'description'
+        and item.value->>'type' in (
+          'linking',
+          'reduction',
+          'weak_form',
+          'flap_t',
+          'final_consonant',
+          'assimilation',
+          'contraction',
+          'rhythm',
+          'intonation',
+          'chunking',
+          'r_l',
+          'th',
+          'v_b',
+          'schwa'
+        )
+        and btrim(item.value->>'title') <> ''
+        and btrim(coalesce(item.value->>'targetText', item.value->>'target_text')) <> ''
+        and btrim(item.value->>'description') <> ''
+        and (
+          not (item.value ? 'actualSound')
+          or jsonb_typeof(item.value->'actualSound') = 'string'
+        )
+        and (
+          not (item.value ? 'actual_sound')
+          or jsonb_typeof(item.value->'actual_sound') = 'string'
+        )
+      )
+    );
+$$;
+
+alter table public.listening_articles
+  drop constraint if exists listening_articles_shadowing_focus_shape_check;
+
+alter table public.listening_articles
+  add constraint listening_articles_shadowing_focus_shape_check
+  check (
+    content_type <> 'shadowing'
+    or public.shadowing_focus_is_valid(shadowing_focus)
+  );
 
 create table if not exists public.user_listening_articles (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -131,6 +264,7 @@ create table if not exists public.words (
   phonetic_jp text not null default '',
   ipa text not null default '',
   definitions jsonb not null default '[]'::jsonb,
+  usage jsonb not null default '{"core":"","patterns":[],"nuance":"","common_mistake":""}'::jsonb,
   usage_notes text not null default '',
   synonyms jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
@@ -159,10 +293,15 @@ create table if not exists public.user_saved_words (
   level text not null default 'intermediate'
     check (level in ('beginner', 'intermediate', 'advanced')),
   purpose text not null default 'business'
-    check (purpose in ('casual', 'business', 'toeic')),
+    check (purpose in ('casual', 'business')),
   note text not null default '',
-  status text not null default 'unreviewed'
-    check (status in ('unreviewed', 'good', 'fair', 'bad')),
+  status text not null
+    check (status in ('good', 'fair', 'bad')),
+  due_at timestamptz,
+  fsrs_state text not null default 'learning'
+    check (fsrs_state in ('new', 'learning', 'review', 'relearning')),
+  fsrs_difficulty double precision,
+  fsrs_stability double precision,
   last_reviewed_at timestamptz,
   review_count integer not null default 0 check (review_count >= 0),
   is_archived boolean not null default false,
@@ -197,6 +336,18 @@ create index if not exists feedback_submission_idx
 
 create index if not exists user_billing_customer_idx
   on public.user_billing(stripe_customer_id);
+
+create index if not exists user_billing_apple_original_transaction_idx
+  on public.user_billing(apple_original_transaction_id);
+
+create index if not exists user_billing_subscription_provider_idx
+  on public.user_billing(subscription_provider);
+
+create index if not exists user_billing_google_purchase_token_idx
+  on public.user_billing(google_purchase_token);
+
+create index if not exists user_billing_google_product_idx
+  on public.user_billing(google_product_id);
 
 create index if not exists admin_users_email_idx
   on public.admin_users(lower(email));
@@ -240,6 +391,9 @@ create index if not exists user_saved_words_folder_sort_idx
 
 create index if not exists user_saved_words_user_status_idx
   on public.user_saved_words(user_id, status, last_reviewed_at desc);
+
+create index if not exists user_saved_words_due_idx
+  on public.user_saved_words(user_id, due_at, is_archived);
 
 create index if not exists user_saved_words_word_id_idx
   on public.user_saved_words(word_id)

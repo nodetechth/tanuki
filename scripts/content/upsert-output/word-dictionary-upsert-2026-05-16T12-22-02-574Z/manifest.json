@@ -1,0 +1,725 @@
+{
+  "runId": "word-dictionary-upsert-2026-05-16T12-22-02-574Z",
+  "inputPath": "/Users/hiro/Downloads/1_tanuki/src/lib/word-dictionary/sample-words.json",
+  "outputDir": "/Users/hiro/Downloads/1_tanuki/scripts/content/upsert-output/word-dictionary-upsert-2026-05-16T12-22-02-574Z",
+  "generatedAt": "2026-05-16T12:22:02.575Z",
+  "dryRun": false,
+  "totalWords": 50,
+  "duplicateHeadwords": [],
+  "missingWords": [],
+  "missingCommonScenes": [
+    {
+      "headword": "accommodate",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "aggregate",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes",
+        "definitions[2].common_scenes"
+      ]
+    },
+    {
+      "headword": "ambivalent",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "available",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "awkward",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "benchmark",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "bottleneck",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "branch",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes",
+        "definitions[2].common_scenes"
+      ]
+    },
+    {
+      "headword": "collaborate",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "colleague",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "compliance",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "confirm",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "deadline",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "drift",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes",
+        "definitions[2].common_scenes"
+      ]
+    },
+    {
+      "headword": "eventually",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "feedback",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "fiscal",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "fluctuate",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "forget",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "genuine",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "grab",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "initiative",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "inquiry",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "invoice",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "itinerary",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "leverage",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "meeting",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "negotiate",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "neighborhood",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "notify",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "nuance",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "overwhelm",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "perspective",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "premises",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "prioritize",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "provision",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "quiet",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "receipt",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "reimburse",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "renovation",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "report",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "resonate",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "scalable",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "schedule",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "stakeholder",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    },
+    {
+      "headword": "streamline",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "tired",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "unwind",
+      "missing": [
+        "definitions[0].common_scenes",
+        "definitions[1].common_scenes"
+      ]
+    },
+    {
+      "headword": "weekend",
+      "missing": [
+        "definitions[0].common_scenes"
+      ]
+    }
+  ],
+  "missingUsage": [
+    {
+      "headword": "accommodate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "aggregate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "ambivalent",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "available",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "awkward",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "benchmark",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "bottleneck",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "branch",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "collaborate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "colleague",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "compliance",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "confirm",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "deadline",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "drift",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "eventually",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "feedback",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "fiscal",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "fluctuate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "forget",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "genuine",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "grab",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "initiative",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "inquiry",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "invoice",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "itinerary",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "leverage",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "meeting",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "negotiate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "neighborhood",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "notify",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "nuance",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "overwhelm",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "perspective",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "premises",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "prioritize",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "provision",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "quiet",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "receipt",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "reimburse",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "renovation",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "report",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "resonate",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "scalable",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "schedule",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "stakeholder",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "streamline",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "unwind",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    },
+    {
+      "headword": "weekend",
+      "missing": [
+        "usage.patterns",
+        "usage.nuance",
+        "usage.common_mistake"
+      ]
+    }
+  ],
+  "wordRows": 50,
+  "legacyExampleRows": 0,
+  "expectedDefinitionExamples": "Each definition needs at least one casual or business example.",
+  "expectedCommonScenes": "Each definition should include common_scenes as short meaning-specific UI tags for よく使う場面.",
+  "status": "completed"
+}

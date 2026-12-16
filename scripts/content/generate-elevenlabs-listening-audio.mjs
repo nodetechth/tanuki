@@ -10,6 +10,22 @@ const DEFAULT_OUTPUT_ROOT = "scripts/content/audio-output";
 const DEFAULT_MODEL = "eleven_multilingual_v2";
 const DEFAULT_OUTPUT_FORMAT = "mp3_44100_128";
 const DEFAULT_ACCENTS = ["us", "uk"];
+const SHADOWING_FOCUS_TYPES = new Set([
+  "linking",
+  "reduction",
+  "weak_form",
+  "flap_t",
+  "final_consonant",
+  "assimilation",
+  "contraction",
+  "rhythm",
+  "intonation",
+  "chunking",
+  "r_l",
+  "th",
+  "v_b",
+  "schwa",
+]);
 
 main().catch((error) => {
   console.error(error);
@@ -33,7 +49,7 @@ async function main() {
   const dryRun = options.dryRun === "true";
   const updateInput = options.updateInput === "true";
   const outputRoot = path.resolve(PROJECT_ROOT, options.output ?? DEFAULT_OUTPUT_ROOT);
-  const runId = options.runId ?? `${batch.batchId ?? "elevenlabs-listening"}-${timestamp()}`;
+  const runId = options.runId ?? `${batch.batchId ?? "elevenlabs-article-audio"}-${timestamp()}`;
   const outputDir = path.join(outputRoot, runId);
   const accents = splitCsv(options.accents).length ? splitCsv(options.accents) : DEFAULT_ACCENTS;
   const outputFormat = options.outputFormat ?? DEFAULT_OUTPUT_FORMAT;
@@ -43,9 +59,9 @@ async function main() {
 
   const selectedArticles = updatedBatch.articles.filter((article) => {
     if (only.size && !only.has(article.id)) return false;
-    if (article.contentType !== "listening") return false;
     const provider = article.tts?.provider ?? "";
     if (provider && provider !== "elevenlabs") return false;
+    if (!provider && article.contentType !== "listening") return false;
     const status = article.tts?.status ?? "pending";
     const missingAudio = accents.some((accent) => !article.audioSources?.[accent]);
     const missingTiming = article.paragraphs?.some((paragraph) =>
@@ -79,7 +95,7 @@ async function main() {
   }
 
   for (const article of selectedArticles) {
-    const result = await generateListeningArticle({
+    const result = await generateTimestampedArticleAudio({
       article,
       accents,
       apiKey,
@@ -108,7 +124,7 @@ async function main() {
   printSummary(manifest);
 }
 
-async function generateListeningArticle({
+async function generateTimestampedArticleAudio({
   article,
   accents,
   apiKey,
@@ -127,14 +143,14 @@ async function generateListeningArticle({
   };
 
   try {
-    validateListeningArticle(article, accents, dryRun);
+    validateTimestampedArticle(article, accents, dryRun);
     const textPlan = buildTextPlan(article);
 
     for (const accent of accents) {
       const voice = resolveVoice(article, accent, dryRun);
       const model = options.model ?? article.tts?.model ?? DEFAULT_MODEL;
       const relativeFilePath = path
-        .join("listening", safeFileName(article.id), `${safeFileName(article.id)}-${accent}-${safeFileName(model)}.${audioExtension}`)
+        .join(article.contentType, safeFileName(article.id), `${safeFileName(article.id)}-${accent}-${safeFileName(model)}.${audioExtension}`)
         .replaceAll(path.sep, "/");
       const filePath = path.join(outputDir, relativeFilePath);
       const alignmentPath = path.join(
@@ -326,12 +342,15 @@ function applyTimings(article, accent, timings) {
   }
 }
 
-function validateListeningArticle(article, accents, dryRun) {
-  if (article.contentType !== "listening") {
-    throw new Error(`${article.id} is not a listening article.`);
+function validateTimestampedArticle(article, accents, dryRun) {
+  if (!["listening", "shadowing"].includes(article.contentType)) {
+    throw new Error(`${article.id} must be a listening or shadowing article.`);
   }
   if (!Array.isArray(article.paragraphs) || !article.paragraphs.length) {
     throw new Error(`${article.id} must have paragraphs.`);
+  }
+  if (article.contentType === "shadowing") {
+    validateShadowingFocus(article);
   }
   for (const accent of accents) {
     resolveVoice(article, accent, dryRun);
@@ -346,6 +365,47 @@ function validateListeningArticle(article, accents, dryRun) {
       }
     }
   }
+}
+
+function validateShadowingFocus(article) {
+  const focusItems = normalizeShadowingFocus(article);
+  if (focusItems.length < 2 || focusItems.length > 4) {
+    throw new Error(`${article.id} must have 2-4 shadowingFocus items before audio generation.`);
+  }
+  const articleText = normalizeComparableText(article.paragraphs.map((paragraph) => paragraph.en).join(" "));
+  for (const [index, item] of focusItems.entries()) {
+    const label = `${article.id} shadowingFocus[${index}]`;
+    if (!SHADOWING_FOCUS_TYPES.has(item.type)) {
+      throw new Error(`${label} has unsupported type: ${item.type}`);
+    }
+    if (!item.targetText || !item.description || !item.title) {
+      throw new Error(`${label} must include type, title, targetText, and description.`);
+    }
+    if (!articleText.includes(normalizeComparableText(item.targetText))) {
+      throw new Error(`${label}.targetText must appear in the article English text.`);
+    }
+  }
+}
+
+function normalizeShadowingFocus(article) {
+  const rawFocus = article.shadowingFocus ?? article.shadowing_focus ?? [];
+  return Array.isArray(rawFocus)
+    ? rawFocus.map((item) => ({
+        type: item.type,
+        title: item.title,
+        targetText: item.targetText ?? item.target_text,
+        description: item.description,
+      }))
+    : [];
+}
+
+function normalizeComparableText(value) {
+  return String(value)
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[^a-z0-9'\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function resolveVoice(article, accent, allowPlaceholder = false) {
@@ -442,7 +502,7 @@ function roundSeconds(value) {
 }
 
 function printSummary(manifest) {
-  console.log(`ElevenLabs listening audio run: ${manifest.runId}`);
+  console.log(`ElevenLabs article audio run: ${manifest.runId}`);
   console.log(`Output: ${manifest.outputDir}`);
   for (const result of manifest.results) {
     if (result.status === "failed") {

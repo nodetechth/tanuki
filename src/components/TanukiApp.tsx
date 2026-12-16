@@ -57,6 +57,7 @@ import type { TutorAvatarType, TutorId } from "@/lib/tutors";
 import type { Material, SubmissionStatus, SubmissionWithFeedback } from "@/lib/types";
 import type {
   WordEntry,
+  WordExampleContext,
   WordLevel,
   WordPurpose,
 } from "@/lib/word-dictionary/types";
@@ -70,6 +71,7 @@ type ListeningTextMode = "both" | "english" | "japanese";
 type ListeningWpmSort = "asc" | "desc";
 type ListeningFeatureNotice = "speed" | "accent" | "saveFree" | "savePaid";
 type AdminCompletionPreview = "actual" | "completed" | "open";
+type AuthMode = "password" | "resetRequest" | "resetUpdate";
 
 type ProblemWord = {
   word: string;
@@ -190,9 +192,8 @@ const searchPurposeOptions: Array<{
   label: string;
   description: string;
 }> = [
-  { id: "casual", label: "カジュアル", description: "友人・家族・日常シーン" },
-  { id: "business", label: "ビジネス", description: "会議・交渉・プレゼン" },
-  { id: "toeic", label: "試験", description: "TOEIC / 資格出題傾向に沿った文体" },
+  { id: "casual", label: "カジュアル", description: "日常会話で自然に使う例文" },
+  { id: "business", label: "ビジネス", description: "仕事の場面で自然に使う例文" },
 ];
 
 const wordReviewStatusOptions: Array<{
@@ -258,6 +259,43 @@ function normalizeWordPurpose(value: unknown): WordPurpose {
   return searchPurposeOptions.some((option) => option.id === value)
     ? (value as WordPurpose)
     : "business";
+}
+
+function wordExampleContextFromPurpose(purpose: WordPurpose): WordExampleContext {
+  return purpose === "casual" ? "casual" : "business";
+}
+
+function wordExampleContextLabel(context: WordExampleContext) {
+  return context === "casual" ? "カジュアル例文" : "ビジネス例文";
+}
+
+function shortDefinitionJp(value: string) {
+  return value
+    .replace(/であること$/u, "")
+    .replace(/であるさま$/u, "")
+    .replace(/すること$/u, "する")
+    .replace(/のこと$/u, "")
+    .replace(/こと$/u, "")
+    .replace(/さま$/u, "");
+}
+
+function selectDefinitionExample(
+  definition: WordEntry["definitions"][number],
+  context: WordExampleContext,
+) {
+  const examples = definition.examples ?? {};
+  const fallbackContext: WordExampleContext = context === "casual" ? "business" : "casual";
+  const example = examples[context] ?? examples[fallbackContext];
+
+  if (!example?.sentence_en || !example.sentence_jp) {
+    return null;
+  }
+
+  return {
+    context: examples[context] ? context : fallbackContext,
+    example,
+    isFallback: !examples[context],
+  };
 }
 
 function normalizeWordReviewStatus(value: unknown): WordReviewStatus {
@@ -413,8 +451,36 @@ function authRedirectUrl() {
   return configuredUrl?.replace(/\/$/, "") || currentOrigin;
 }
 
+function authCallbackUrl() {
+  return `${authRedirectUrl()}/auth/callback`;
+}
+
 function authErrorMessage(message: string) {
   const normalizedMessage = message.toLowerCase();
+
+  if (
+    normalizedMessage.includes("invalid login credentials") ||
+    normalizedMessage.includes("email not confirmed")
+  ) {
+    return {
+      cooldownSeconds: 0,
+      text: "メールアドレスまたはパスワードを確認してください。メール確認が必要な場合は、受信メールの確認リンクを開いてください。",
+    };
+  }
+
+  if (normalizedMessage.includes("password should be at least")) {
+    return {
+      cooldownSeconds: 0,
+      text: "パスワードは6文字以上で入力してください。",
+    };
+  }
+
+  if (normalizedMessage.includes("user already registered")) {
+    return {
+      cooldownSeconds: 0,
+      text: "このメールアドレスは登録済みです。ログインを選んでください。",
+    };
+  }
 
   if (
     normalizedMessage.includes("only request this after") ||
@@ -685,6 +751,39 @@ function normalizeSavedWord(value: string) {
   return value.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "");
 }
 
+function normalizeWordUsage(value: unknown, fallback: unknown): WordEntry["usage"] {
+  const usage = value && typeof value === "object" ? (value as Partial<WordEntry["usage"]>) : {};
+  return {
+    core: typeof usage.core === "string" ? usage.core : typeof fallback === "string" ? fallback : "",
+    patterns: Array.isArray(usage.patterns)
+      ? usage.patterns
+          .map((pattern) => {
+            if (!pattern || typeof pattern !== "object") return null;
+            const item = pattern as Partial<WordEntry["usage"]["patterns"][number]>;
+            return {
+              phrase: typeof item.phrase === "string" ? item.phrase : "",
+              meaning: typeof item.meaning === "string" ? item.meaning : "",
+            };
+          })
+          .filter((pattern): pattern is WordEntry["usage"]["patterns"][number] =>
+            Boolean(pattern?.phrase || pattern?.meaning),
+          )
+      : [],
+    nuance: typeof usage.nuance === "string" ? usage.nuance : "",
+    common_mistake: typeof usage.common_mistake === "string" ? usage.common_mistake : "",
+  };
+}
+
+function hasWordUsage(usage: WordEntry["usage"], fallback = "") {
+  return Boolean(
+    usage.core ||
+      usage.patterns.length ||
+      usage.nuance ||
+      usage.common_mistake ||
+      fallback,
+  );
+}
+
 function ListeningParagraph({
   text,
   onWordClick,
@@ -909,6 +1008,10 @@ export function TanukiApp() {
   const [errorCodeCopied, setErrorCodeCopied] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authMode, setAuthMode] = useState<AuthMode>("password");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const listeningAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -957,9 +1060,32 @@ export function TanukiApp() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setAuthUser(session?.user ?? null);
+      if (event === "PASSWORD_RECOVERY") {
+        setAuthMode("resetUpdate");
+        setAuthMessage("新しいパスワードを入力してください。");
+      }
     });
+
+    const url = new URL(window.location.href);
+    const authError = url.searchParams.get("auth_error");
+    if (authError) {
+      window.setTimeout(() => {
+        setAuthMessage(authErrorMessage(authError).text);
+      }, 0);
+    }
+    if (url.searchParams.get("type") === "recovery") {
+      window.setTimeout(() => {
+        setAuthMode("resetUpdate");
+        setAuthMessage("新しいパスワードを入力してください。");
+      }, 0);
+    }
+    if (authError || url.searchParams.get("type") === "recovery") {
+      url.searchParams.delete("auth_error");
+      url.searchParams.delete("type");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    }
 
     return () => subscription.unsubscribe();
   }, [supabase]);
@@ -2335,7 +2461,7 @@ export function TanukiApp() {
     window.location.href = data.url;
   }
 
-  async function sendAuthLink() {
+  async function authenticateWithPassword(mode: "signIn" | "signUp") {
     if (authSubmitting || authCooldownSeconds > 0) {
       return;
     }
@@ -2350,25 +2476,121 @@ export function TanukiApp() {
       return;
     }
 
+    if (password.length < 6) {
+      setAuthMessage("パスワードは6文字以上で入力してください。");
+      return;
+    }
+
     setAuthSubmitting(true);
     try {
-      const { error: signInError } = await supabase.auth.signInWithOtp({
+      const credentials = {
         email: email.trim(),
-        options: {
-          emailRedirectTo: authRedirectUrl(),
-          shouldCreateUser: true,
-        },
-      });
+        password,
+      };
+      const { data, error: authError } =
+        mode === "signIn"
+          ? await supabase.auth.signInWithPassword(credentials)
+          : await supabase.auth.signUp({
+              ...credentials,
+              options: {
+                emailRedirectTo: authCallbackUrl(),
+              },
+            });
 
-      if (signInError) {
-        const mappedError = authErrorMessage(signInError.message);
+      if (authError) {
+        const mappedError = authErrorMessage(authError.message);
         setAuthMessage(mappedError.text);
         setAuthCooldownSeconds(mappedError.cooldownSeconds);
         return;
       }
 
-      setAuthMessage("登録/ログイン用リンクをメールで送信しました。受信ボックスを確認し、メール内のリンクを開くとTanukiに戻ります。");
+      if (data.session) {
+        setAuthMessage(null);
+        return;
+      }
+
+      setAuthMessage("確認メールを送信しました。受信メールのリンクを開いたあと、同じメールアドレスとパスワードでログインしてください。");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function sendPasswordResetEmail() {
+    if (authSubmitting || authCooldownSeconds > 0) {
+      return;
+    }
+
+    if (!supabase) {
+      setAuthMessage("Supabaseの公開環境変数が未設定のため、パスワード再設定を送信できません。");
+      return;
+    }
+
+    if (!email.trim()) {
+      setAuthMessage("再設定メールを送るメールアドレスを入力してください。");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: authCallbackUrl(),
+        },
+      );
+
+      if (resetError) {
+        const mappedError = authErrorMessage(resetError.message);
+        setAuthMessage(mappedError.text);
+        setAuthCooldownSeconds(mappedError.cooldownSeconds);
+        return;
+      }
+
+      setAuthMessage("パスワード再設定メールを送信しました。メール内のリンクを開くと、この画面で新しいパスワードを設定できます。");
       setAuthCooldownSeconds(30);
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function updateRecoveredPassword() {
+    if (authSubmitting) {
+      return;
+    }
+
+    if (!supabase) {
+      setAuthMessage("Supabaseの公開環境変数が未設定のため、パスワードを更新できません。");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setAuthMessage("新しいパスワードは6文字以上で入力してください。");
+      return;
+    }
+
+    if (newPassword !== newPasswordConfirm) {
+      setAuthMessage("確認用パスワードが一致していません。");
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) {
+        const mappedError = authErrorMessage(updateError.message);
+        setAuthMessage(mappedError.text);
+        setAuthCooldownSeconds(mappedError.cooldownSeconds);
+        return;
+      }
+
+      setPassword("");
+      setNewPassword("");
+      setNewPasswordConfirm("");
+      setAuthMode("password");
+      setAuthMessage("パスワードを更新しました。次回から新しいパスワードでログインできます。");
     } finally {
       setAuthSubmitting(false);
     }
@@ -2503,11 +2725,8 @@ export function TanukiApp() {
   const selectedListeningArticle = selectedListeningArticleId
     ? listeningArticles.find((article) => article.id === selectedListeningArticleId) ?? null
     : null;
-  const selectedSearchLevel = searchLevelOptions.find((option) => option.id === searchLevel);
-  const selectedSearchPurpose = searchPurposeOptions.find(
-    (option) => option.id === searchPurpose,
-  );
-  const selectedWordExample = wordResult?.examples[searchLevel]?.[searchPurpose];
+  const selectedWordExampleContext = wordExampleContextFromPurpose(searchPurpose);
+  const wordUsage = wordResult ? normalizeWordUsage(wordResult.usage, wordResult.usage_notes) : null;
   const selectedWordFolder =
     wordFolders.find((folder) => folder.id === selectedWordFolderId) ?? wordFolders[0];
   const openWordFolder = openWordFolderId
@@ -2693,7 +2912,7 @@ export function TanukiApp() {
             </div>
           ) : null}
           <div className="topbar-actions">
-            {authUser ? (
+            {authUser && authMode !== "resetUpdate" ? (
               <div className="settings-menu">
                 <button
                   aria-expanded={settingsOpen}
@@ -2729,30 +2948,109 @@ export function TanukiApp() {
               </div>
             ) : (
               <>
-                <div className="auth-box">
-                  <input
-                    aria-label="メールアドレス"
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="email@example.com"
-                    type="email"
-                    value={email}
-                  />
+                {authMode === "resetUpdate" ? (
+                  <div className="auth-box">
+                    <input
+                      aria-label="新しいパスワード"
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      placeholder="新しいパスワード"
+                      type="password"
+                      value={newPassword}
+                    />
+                    <input
+                      aria-label="新しいパスワード確認"
+                      onChange={(event) => setNewPasswordConfirm(event.target.value)}
+                      placeholder="もう一度入力"
+                      type="password"
+                      value={newPasswordConfirm}
+                    />
+                    <button
+                      disabled={authSubmitting}
+                      onClick={updateRecoveredPassword}
+                      type="button"
+                    >
+                      {authSubmitting ? "更新中" : "パスワード更新"}
+                    </button>
+                  </div>
+                ) : authMode === "resetRequest" ? (
+                  <div className="auth-box">
+                    <input
+                      aria-label="メールアドレス"
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="email@example.com"
+                      type="email"
+                      value={email}
+                    />
+                    <button
+                      disabled={authSubmitting || authCooldownSeconds > 0}
+                      onClick={sendPasswordResetEmail}
+                      type="button"
+                    >
+                      {authSubmitting ? "送信中" : "再設定メールを送信"}
+                    </button>
+                    <button
+                      disabled={authSubmitting}
+                      onClick={() => {
+                        setAuthMode("password");
+                        setAuthMessage(null);
+                      }}
+                      type="button"
+                    >
+                      ログインへ戻る
+                    </button>
+                  </div>
+                ) : (
+                  <div className="auth-box">
+                    <input
+                      aria-label="メールアドレス"
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="email@example.com"
+                      type="email"
+                      value={email}
+                    />
+                    <input
+                      aria-label="パスワード"
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="パスワード"
+                      type="password"
+                      value={password}
+                    />
+                    <button
+                      disabled={authSubmitting || authCooldownSeconds > 0}
+                      onClick={() => authenticateWithPassword("signIn")}
+                      type="button"
+                    >
+                      {authSubmitting ? "処理中" : "ログイン"}
+                    </button>
+                    <button
+                      disabled={authSubmitting || authCooldownSeconds > 0}
+                      onClick={() => authenticateWithPassword("signUp")}
+                      type="button"
+                    >
+                      新規登録
+                    </button>
+                  </div>
+                )}
+                {authMode === "password" ? (
                   <button
-                    disabled={authSubmitting || authCooldownSeconds > 0}
-                    onClick={sendAuthLink}
+                    className="auth-text-button"
+                    onClick={() => {
+                      setAuthMode("resetRequest");
+                      setAuthMessage("登録済みメールアドレスを入力して、再設定メールを送信してください。");
+                    }}
                     type="button"
                   >
-                    {authSubmitting ? "送信中" : "登録 / ログイン"}
+                    パスワードを忘れた方
                   </button>
-                </div>
+                ) : null}
                 {authCooldownSeconds > 0 ? (
                   <p className="auth-resend-timer">再送信まで{authCooldownSeconds}秒</p>
                 ) : null}
                 {authMessage ? (
                   <div className="auth-helper" role="status" aria-live="polite">
-                    <strong>メールを確認してください</strong>
+                    <strong>ログイン情報を確認してください</strong>
                     <span>{authMessage}</span>
-                    <small>届かない場合は、迷惑メールフォルダも確認してください。</small>
+                    <small>アプリ版と同じメールアドレス・パスワードでログインできます。</small>
                   </div>
                 ) : null}
                 <button className="checkout-button" onClick={startCheckout} type="button">
@@ -4344,53 +4642,119 @@ export function TanukiApp() {
                 </button>
               </div>
 
-              <div className="definition-stack">
-                {wordResult.definitions.map((definition, index) => (
-                  <section className="definition-card" key={`${definition.part_of_speech}-${index}`}>
-                    <div>
-                      <span>{index + 1}</span>
-                      <strong>{definition.part_of_speech}</strong>
-                    </div>
-                    <p>{definition.definition_en}</p>
-                    <p>{definition.definition_jp}</p>
-                  </section>
-                ))}
-              </div>
+              <section className="word-section">
+                <h3>意味</h3>
+                <div className="definition-stack">
+                  {wordResult.definitions.map((definition, index) => (
+                    <section className="definition-card" key={`${definition.part_of_speech}-${index}`}>
+                      <div>
+                        <span>{index + 1}</span>
+                        <strong>{definition.part_of_speech}</strong>
+                      </div>
+                      <p>{shortDefinitionJp(definition.definition_jp)}</p>
+                      {definition.common_scenes?.length ? (
+                        <div className="definition-scenes">
+                          <span>よく使う場面:</span>
+                          <div>
+                            {definition.common_scenes.map((scene) => (
+                              <em key={scene}>{scene}</em>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                    </section>
+                  ))}
+                </div>
+              </section>
 
-              {selectedWordExample ? (
-                <section className="word-section">
-                  <h3>例文</h3>
-                  <div className="example-card">
-                    <span>
-                      {selectedSearchLevel?.label} / {selectedSearchPurpose?.label}
-                    </span>
-                    <p>
-                      <HighlightedSentence
-                        sentence={selectedWordExample.sentence_en}
-                        word={wordResult.word}
-                      />
-                    </p>
-                    <small>{selectedWordExample.sentence_jp}</small>
-                    <div className="example-actions">
-                      <button
-                        aria-label="例文を再生"
-                        onClick={() => speakEnglish(selectedWordExample.sentence_en)}
-                        type="button"
-                      >
-                        <Play size={22} />
-                      </button>
-                      <button aria-label="一時停止" onClick={() => window.speechSynthesis.cancel()} type="button">
-                        <Pause size={22} />
-                      </button>
-                    </div>
-                  </div>
-                </section>
-              ) : null}
+              <section className="word-section">
+                <h3>例文</h3>
+                <div className="word-example-context">
+                  {searchPurposeOptions.map((option) => (
+                    <button
+                      className={selectedWordExampleContext === option.id ? "is-active" : ""}
+                      key={option.id}
+                      onClick={() => setSearchPurpose(option.id)}
+                      type="button"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="example-stack">
+                  {wordResult.definitions.map((definition, index) => {
+                    const definitionExample = selectDefinitionExample(
+                      definition,
+                      selectedWordExampleContext,
+                    );
+                    if (!definitionExample) {
+                      return null;
+                    }
 
-              {wordResult.usage_notes ? (
+                    return (
+                      <section className="definition-example" key={`${definition.part_of_speech}-example-${index}`}>
+                        <div className="definition-example-heading">
+                          <span>{index + 1}</span>
+                          {definitionExample.isFallback ? (
+                            <em>{wordExampleContextLabel(definitionExample.context)}で表示</em>
+                          ) : null}
+                        </div>
+                        <p>
+                          <HighlightedSentence
+                            sentence={definitionExample.example.sentence_en}
+                            word={wordResult.word}
+                          />
+                        </p>
+                        <small>{definitionExample.example.sentence_jp}</small>
+                        <button
+                          aria-label="例文を再生"
+                          onClick={() => speakEnglish(definitionExample.example.sentence_en)}
+                          type="button"
+                        >
+                          <Play size={18} />
+                        </button>
+                      </section>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {wordUsage && hasWordUsage(wordUsage, wordResult.usage_notes) ? (
                 <section className="word-section">
                   <h3>用法</h3>
-                  <p className="usage-note">{wordResult.usage_notes}</p>
+                  <div className="usage-card">
+                    {wordUsage.core ? (
+                      <div className="usage-block">
+                        <strong>基本</strong>
+                        <p>{wordUsage.core}</p>
+                      </div>
+                    ) : null}
+                    {wordUsage.patterns.length ? (
+                      <div className="usage-block">
+                        <strong>よく使う形</strong>
+                        <div className="usage-patterns">
+                          {wordUsage.patterns.map((pattern) => (
+                            <div className="usage-pattern" key={`${pattern.phrase}-${pattern.meaning}`}>
+                              <span>{pattern.phrase}</span>
+                              <p>{pattern.meaning}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    {wordUsage.nuance ? (
+                      <div className="usage-block">
+                        <strong>ニュアンス</strong>
+                        <p>{wordUsage.nuance}</p>
+                      </div>
+                    ) : null}
+                    {wordUsage.common_mistake ? (
+                      <div className="usage-block">
+                        <strong>注意</strong>
+                        <p>{wordUsage.common_mistake}</p>
+                      </div>
+                    ) : null}
+                  </div>
                 </section>
               ) : null}
 
@@ -4826,9 +5190,7 @@ export function TanukiApp() {
                 <div>
                   <span>save word</span>
                   <h2>{wordResult.word} を保存</h2>
-                  <p>
-                    {selectedSearchLevel?.label} / {selectedSearchPurpose?.label} の例文設定で保存します。
-                  </p>
+                  <p>{wordExampleContextLabel(selectedWordExampleContext)}で保存します。</p>
                 </div>
                 <button
                   aria-label="閉じる"

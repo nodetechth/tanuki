@@ -24,8 +24,8 @@ create table if not exists public.user_saved_words (
   purpose text not null default 'business'
     check (purpose in ('casual', 'business', 'toeic')),
   note text not null default '',
-  status text not null default 'unreviewed'
-    check (status in ('unreviewed', 'good', 'fair', 'bad')),
+  status text not null
+    check (status in ('good', 'fair', 'bad')),
   last_reviewed_at timestamptz,
   review_count integer not null default 0 check (review_count >= 0),
   is_archived boolean not null default false,

@@ -1,13 +1,19 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import favoriteIcon from "../../assets/icons/favorite.png";
+import sortIcon from "../../assets/icons/sort.png";
 
-import { colors } from "../theme";
+import { SettingsIcon } from "./SettingsIcon";
+import { colors, fonts } from "../theme";
 
 type ListHeaderProps = {
   activeCategory: string;
   categories: string[];
   favoriteFirst: boolean;
   onCategoryChange: (category: string) => void;
+  onOpenSettings: () => void;
+  onSortPress: () => void;
   onToggleFavoriteFirst: () => void;
+  sortLabel: string;
   title: string;
 };
 
@@ -16,7 +22,10 @@ export function ListHeader({
   categories,
   favoriteFirst,
   onCategoryChange,
+  onOpenSettings,
+  onSortPress,
   onToggleFavoriteFirst,
+  sortLabel,
   title,
 }: ListHeaderProps) {
   return (
@@ -30,10 +39,27 @@ export function ListHeader({
             onPress={onToggleFavoriteFirst}
             style={[styles.iconButton, favoriteFirst ? styles.iconButtonActive : null]}
           >
-            <Text style={[styles.iconText, favoriteFirst ? styles.iconTextActive : null]}>♡</Text>
+            <Image
+              resizeMode="contain"
+              source={favoriteIcon}
+              style={[styles.headerIcon, favoriteFirst ? styles.headerIconActive : null]}
+            />
           </Pressable>
-          <Pressable accessibilityRole="button" style={styles.iconButton}>
-            <Text style={styles.iconText}>⚙</Text>
+          <Pressable
+            accessibilityLabel={sortLabel}
+            accessibilityRole="button"
+            onPress={onSortPress}
+            style={styles.iconButton}
+          >
+            <Image resizeMode="contain" source={sortIcon} style={styles.headerIcon} />
+          </Pressable>
+          <Pressable
+            accessibilityLabel="設定を開く"
+            accessibilityRole="button"
+            onPress={onOpenSettings}
+            style={styles.iconButton}
+          >
+            <SettingsIcon />
           </Pressable>
         </View>
       </View>
@@ -85,7 +111,7 @@ const styles = StyleSheet.create({
   categoryText: {
     color: colors.muted,
     fontSize: 15,
-    fontWeight: "900",
+    fontWeight: "400",
   },
   categoryTextActive: {
     color: colors.text,
@@ -100,30 +126,31 @@ const styles = StyleSheet.create({
   },
   iconButton: {
     alignItems: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
     borderColor: colors.line,
     borderRadius: 999,
     borderWidth: 1,
-    height: 48,
+    height: 46,
     justifyContent: "center",
-    width: 48,
+    width: 46,
   },
   iconButtonActive: {
     backgroundColor: "#fff3f3",
     borderColor: "#ffc9c9",
   },
-  iconText: {
-    color: colors.muted,
-    fontSize: 23,
-    fontWeight: "900",
+  headerIcon: {
+    height: 25,
+    tintColor: colors.muted,
+    width: 25,
   },
-  iconTextActive: {
-    color: "#ff4b4b",
+  headerIconActive: {
+    tintColor: "#ff4b4b",
   },
   title: {
     color: colors.text,
-    fontSize: 34,
-    fontWeight: "900",
+    fontFamily: fonts.en,
+    fontSize: 28,
+    fontWeight: "400",
     letterSpacing: 0,
   },
   titleRow: {

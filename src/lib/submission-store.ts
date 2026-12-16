@@ -15,6 +15,10 @@ const globalForStore = globalThis as typeof globalThis & {
   tanukiDemoStore?: DemoStore;
 };
 
+const STALE_PROCESSING_MINUTES = 20;
+const PROCESSING_STATUSES: SubmissionStatus[] = ["uploaded", "azure_processing", "llm_processing"];
+const STALE_PROCESSING_ERROR_MESSAGE = "添削処理が完了しませんでした。";
+
 function demoStore() {
   if (!globalForStore.tanukiDemoStore) {
     globalForStore.tanukiDemoStore = {
@@ -67,31 +71,34 @@ function fromSupabaseFeedback(row: Record<string, unknown> | null): FeedbackResu
       ? (rawJson as Record<string, unknown>)
       : null;
   const rawImprovementPoints = rawJsonRecord?.improvementPoints;
+  const rawGoodWords = rawJsonRecord?.goodWords;
+  const rawFocusWords = rawJsonRecord?.focusWords;
+  const improvementPoints: FeedbackResult["improvementPoints"] = [];
+  if (Array.isArray(rawImprovementPoints)) {
+    for (const item of rawImprovementPoints) {
+      if (typeof item !== "object" || item === null) continue;
+      const value = item as Record<string, unknown>;
+      const word = String(value.word ?? "");
+      if (!word) continue;
+      improvementPoints.push({
+        ...(typeof value.focusLabel === "string" ? { focusLabel: value.focusLabel } : {}),
+        ...(typeof value.focusType === "string" ? { focusType: value.focusType } : {}),
+        word,
+        message: String(value.message ?? "前回より良くなっています"),
+        previousReason: String(value.previousReason ?? ""),
+        currentScore: Number(value.currentScore ?? 0),
+      });
+    }
+  }
 
   return {
     accuracyScore: Number(row.accuracy_score ?? 0),
     fluencyScore: Number(row.fluency_score ?? 0),
     completenessScore: Number(row.completeness_score ?? 0),
+    focusWords: parseFeedbackWordMarkers(rawFocusWords),
+    goodWords: parseFeedbackWordMarkers(rawGoodWords),
     goodPoints: Array.isArray(row.good_points) ? row.good_points.map(String) : [],
-    improvementPoints: Array.isArray(rawImprovementPoints)
-      ? rawImprovementPoints
-          .map((item) => {
-            if (typeof item === "object" && item !== null) {
-              const value = item as Record<string, unknown>;
-              return {
-                word: String(value.word ?? ""),
-                message: String(value.message ?? "前回より良くなっています"),
-                previousReason: String(value.previousReason ?? ""),
-                currentScore: Number(value.currentScore ?? 0),
-              };
-            }
-            return null;
-          })
-          .filter(
-            (item): item is FeedbackResult["improvementPoints"][number] =>
-              Boolean(item?.word),
-          )
-      : [],
+    improvementPoints,
     developmentPoints: Array.isArray(row.development_points)
       ? row.development_points.map(String)
       : [],
@@ -113,6 +120,31 @@ function fromSupabaseFeedback(row: Record<string, unknown> | null): FeedbackResu
     aiComment: String(row.ai_comment ?? ""),
     rawJson,
   };
+}
+
+function parseFeedbackWordMarkers(value: unknown): FeedbackResult["goodWords"] {
+  const markers: FeedbackResult["goodWords"] = [];
+  if (!Array.isArray(value)) {
+    return markers;
+  }
+  value.forEach((item) => {
+    if (typeof item !== "object" || item === null) {
+      return;
+    }
+    const record = item as Record<string, unknown>;
+    const word = String(record.word ?? "").trim();
+    if (!word) {
+      return;
+    }
+    markers.push({
+      focusTypes: Array.isArray(record.focusTypes) ? record.focusTypes.map(String).filter(Boolean) : undefined,
+      pointIndex: typeof record.pointIndex === "number" ? record.pointIndex : undefined,
+      reason: String(record.reason ?? "").trim(),
+      tipIds: Array.isArray(record.tipIds) ? record.tipIds.map(String).filter(Boolean) : undefined,
+      word,
+    });
+  });
+  return markers;
 }
 
 export async function createSubmission(input: {
@@ -254,6 +286,8 @@ export async function listUserSubmissions(
   const supabase = getSupabaseAdmin();
 
   if (supabase) {
+    await markStaleProcessingSubmissionsFailed(userId, options);
+
     let query = supabase
       .from("submissions")
       .select("*, feedback(*)")
@@ -283,6 +317,7 @@ export async function listUserSubmissions(
   }
 
   const store = demoStore();
+  markStaleDemoSubmissionsFailed(userId, options);
   return Array.from(store.submissions.values())
     .filter((submission) => submission.userId === userId)
     .filter((submission) => options.includeTest || !submission.isTest)
@@ -292,6 +327,52 @@ export async function listUserSubmissions(
       ...submission,
       feedback: store.feedback.get(submission.id) ?? null,
     }));
+}
+
+async function markStaleProcessingSubmissionsFailed(
+  userId: string,
+  options: { includeTest?: boolean } = {},
+) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) return;
+
+  const staleBefore = new Date(Date.now() - STALE_PROCESSING_MINUTES * 60 * 1000).toISOString();
+  let query = supabase
+    .from("submissions")
+    .update({
+      error_message: STALE_PROCESSING_ERROR_MESSAGE,
+      status: "failed",
+    })
+    .eq("user_id", userId)
+    .in("status", PROCESSING_STATUSES)
+    .lt("created_at", staleBefore);
+
+  if (!options.includeTest) {
+    query = query.eq("is_test", false);
+  }
+
+  const { error } = await query;
+  if (error) {
+    console.error("Failed to mark stale submissions as failed", error);
+  }
+}
+
+function markStaleDemoSubmissionsFailed(
+  userId: string,
+  options: { includeTest?: boolean } = {},
+) {
+  const staleBefore = Date.now() - STALE_PROCESSING_MINUTES * 60 * 1000;
+  for (const [id, submission] of demoStore().submissions.entries()) {
+    if (submission.userId !== userId) continue;
+    if (!options.includeTest && submission.isTest) continue;
+    if (!PROCESSING_STATUSES.includes(submission.status)) continue;
+    if (Date.parse(submission.createdAt) >= staleBefore) continue;
+    demoStore().submissions.set(id, {
+      ...submission,
+      errorMessage: STALE_PROCESSING_ERROR_MESSAGE,
+      status: "failed",
+    });
+  }
 }
 
 export async function getUserSubmissionSummary(

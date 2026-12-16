@@ -1,0 +1,49 @@
+{
+  "runId": "2026-05-ui-sample-001-2026-05-14T16-01-23-126Z",
+  "inputPath": "/Users/hiro/Downloads/1_tanuki/templates/listening-articles.2026-05-ui-sample.json",
+  "outputDir": "/Users/hiro/Downloads/1_tanuki/scripts/content/upsert-output/2026-05-ui-sample-001-2026-05-14T16-01-23-126Z",
+  "generatedAt": "2026-05-14T16:01:23.126Z",
+  "dryRun": false,
+  "status": "completed",
+  "totalArticles": 2,
+  "selectedArticles": 2,
+  "rows": [
+    {
+      "id": "shadowing-ui-sample-project-reply",
+      "contentType": "shadowing",
+      "status": "draft",
+      "title": "A Quick Client Reply",
+      "publishedAt": "2026-05-15",
+      "wordCount": 42,
+      "wpm": 126,
+      "readTimeMinutes": 1,
+      "audioUrl": false,
+      "audioSources": {
+        "us": false,
+        "uk": false
+      },
+      "paragraphs": 1,
+      "sentences": 0,
+      "timedSentences": 0
+    },
+    {
+      "id": "listening-ui-sample-remote-onboarding",
+      "contentType": "listening",
+      "status": "draft",
+      "title": "Helping New Remote Teammates",
+      "publishedAt": "2026-05-15",
+      "wordCount": 284,
+      "wpm": null,
+      "readTimeMinutes": 2,
+      "audioUrl": false,
+      "audioSources": {
+        "us": false,
+        "uk": false
+      },
+      "paragraphs": 4,
+      "sentences": 18,
+      "timedSentences": 0
+    }
+  ],
+  "upsertedArticles": 2
+}

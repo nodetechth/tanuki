@@ -11,6 +11,7 @@ export function AppScrollView({ children }: AppScrollViewProps) {
   return (
     <ScrollView
       contentContainerStyle={styles.content}
+      style={styles.scroll}
       showsVerticalScrollIndicator={false}
     >
       {children}
@@ -23,5 +24,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.bottomInset,
     paddingHorizontal: spacing.pageX,
     paddingTop: 12,
+  },
+  scroll: {
+    flex: 1,
   },
 });

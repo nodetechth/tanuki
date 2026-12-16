@@ -5,6 +5,8 @@ import {
   type MobileSubmission,
   type SubmissionSummary,
 } from "../api/submissions";
+import { subscribeSubmissionChanged } from "../events/submissionEvents";
+import { errorMessageFromUnknown } from "../lib/errorMessages";
 
 type SubmissionDashboardState = {
   error: string | null;
@@ -20,26 +22,22 @@ const emptySummary: SubmissionSummary = {
 };
 
 export function useSubmissionDashboard(accessToken: string | null | undefined) {
+  const hasAccessToken = Boolean(accessToken);
+  const [reloadKey, setReloadKey] = useState(0);
   const [state, setState] = useState<SubmissionDashboardState>({
     error: null,
-    loading: Boolean(accessToken),
+    loading: hasAccessToken,
     submissions: [],
     summary: emptySummary,
   });
+
+  useEffect(() => subscribeSubmissionChanged(() => setReloadKey((value) => value + 1)), []);
 
   useEffect(() => {
     let cancelled = false;
 
     if (!accessToken) {
-      setState({
-        error: null,
-        loading: false,
-        submissions: [],
-        summary: emptySummary,
-      });
-      return () => {
-        cancelled = true;
-      };
+      return undefined;
     }
 
     const token = accessToken;
@@ -59,7 +57,7 @@ export function useSubmissionDashboard(accessToken: string | null | undefined) {
       } catch (error) {
         if (!cancelled) {
           setState({
-            error: error instanceof Error ? error.message : "添削履歴を取得できませんでした。",
+            error: errorMessageFromUnknown(error, "添削履歴を取得できませんでした。", "E-API-002"),
             loading: false,
             submissions: [],
             summary: emptySummary,
@@ -73,7 +71,16 @@ export function useSubmissionDashboard(accessToken: string | null | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [accessToken]);
+  }, [accessToken, reloadKey]);
+
+  if (!hasAccessToken) {
+    return {
+      error: null,
+      loading: false,
+      submissions: [],
+      summary: emptySummary,
+    };
+  }
 
   return state;
 }

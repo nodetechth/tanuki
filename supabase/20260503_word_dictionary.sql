@@ -4,6 +4,7 @@ create table if not exists public.words (
   phonetic_jp text not null default '',
   ipa text not null default '',
   definitions jsonb not null default '[]'::jsonb,
+  usage jsonb not null default '{"core":"","patterns":[],"nuance":"","common_mistake":""}'::jsonb,
   usage_notes text not null default '',
   synonyms jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),

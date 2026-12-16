@@ -9,9 +9,7 @@ const DEFAULT_INPUT = "src/lib/word-dictionary/sample-words.json";
 const DEFAULT_OUTPUT_ROOT = "scripts/content/upsert-output";
 const LEVELS = ["beginner", "intermediate", "advanced"];
 const PURPOSES = ["casual", "business", "toeic"];
-const EXPECTED_COMBINATIONS = LEVELS.flatMap((level) =>
-  PURPOSES.map((purpose) => `${level}/${purpose}`),
-);
+const EXAMPLE_CONTEXTS = ["casual", "business"];
 
 main().catch((error) => {
   console.error(error);
@@ -24,7 +22,7 @@ async function main() {
 
   const options = parseArgs(process.argv.slice(2));
   const checkDb = options.checkDb === "true" || options["check-db"] === "true";
-  const dryRun = options.dryRun !== "false";
+  const dryRun = (options.dryRun ?? options["dry-run"]) !== "false";
 
   if (checkDb) {
     const report = await checkDbExamples();
@@ -41,6 +39,8 @@ async function main() {
   const words = rawWords.map(normalizeWord).sort((a, b) => a.headword.localeCompare(b.headword));
   const duplicateHeadwords = findDuplicates(words.map((word) => word.headword));
   const missingReport = findMissingExamples(words);
+  const missingCommonScenesReport = findMissingCommonScenes(words);
+  const missingUsageReport = findMissingUsage(words);
   const rows = buildRows(words);
   const runId = `word-dictionary-upsert-${timestamp()}`;
   const manifest = {
@@ -52,9 +52,12 @@ async function main() {
     totalWords: words.length,
     duplicateHeadwords,
     missingWords: missingReport,
+    missingCommonScenes: missingCommonScenesReport,
+    missingUsage: missingUsageReport,
     wordRows: rows.wordRows.length,
-    exampleRows: rows.exampleRows.length,
-    expectedExampleRows: words.length * EXPECTED_COMBINATIONS.length,
+    legacyExampleRows: rows.exampleRows.length,
+    expectedDefinitionExamples: "Each definition needs at least one casual or business example.",
+    expectedCommonScenes: "Each definition should include common_scenes as short meaning-specific UI tags for よく使う場面.",
   };
 
   if (duplicateHeadwords.length) {
@@ -63,7 +66,7 @@ async function main() {
   }
   if (missingReport.length && options.allowIncomplete !== "true") {
     console.log(JSON.stringify(manifest, null, 2));
-    throw new Error("Some words are missing required 9 examples. Fix them or pass --allow-incomplete true.");
+    throw new Error("Some definitions are missing casual/business examples. Fix them or pass --allow-incomplete true.");
   }
 
   if (dryRun) {
@@ -128,9 +131,29 @@ function normalizeWord(item) {
     phonetic_jp: String(item.phonetic_jp ?? item.phoneticJp ?? ""),
     ipa: String(item.ipa ?? item.stress ?? ""),
     definitions: Array.isArray(item.definitions) ? item.definitions : [],
+    usage: normalizeUsage(item.usage, item.usage_notes ?? item.usageNotes ?? ""),
     usage_notes: String(item.usage_notes ?? item.usageNotes ?? ""),
     synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
     examples: item.examples ?? {},
+  };
+}
+
+function normalizeUsage(value, fallback) {
+  const usage = value && typeof value === "object" ? value : {};
+  const patterns = Array.isArray(usage.patterns)
+    ? usage.patterns
+        .map((pattern) => ({
+          phrase: String(pattern?.phrase ?? "").trim(),
+          meaning: String(pattern?.meaning ?? "").trim(),
+        }))
+        .filter((pattern) => pattern.phrase || pattern.meaning)
+    : [];
+
+  return {
+    core: String(usage.core ?? fallback ?? "").trim(),
+    patterns,
+    nuance: String(usage.nuance ?? "").trim(),
+    common_mistake: String(usage.common_mistake ?? usage.commonMistake ?? "").trim(),
   };
 }
 
@@ -140,12 +163,14 @@ function buildRows(words) {
     phonetic_jp: word.phonetic_jp,
     ipa: word.ipa,
     definitions: word.definitions,
+    usage: word.usage,
     usage_notes: word.usage_notes,
     synonyms: word.synonyms,
   }));
   const exampleRows = [];
 
   for (const word of words) {
+    // Legacy compatibility only. New word data stores examples in definitions[].examples.
     for (const level of LEVELS) {
       for (const purpose of PURPOSES) {
         const example = word.examples?.[level]?.[purpose];
@@ -209,11 +234,44 @@ async function upsertRows({ supabase, rows }) {
 function findMissingExamples(words) {
   return words
     .map((word) => {
-      const missing = EXPECTED_COMBINATIONS.filter((combination) => {
-        const [level, purpose] = combination.split("/");
-        const example = word.examples?.[level]?.[purpose];
-        return !example?.sentence_en || !example?.sentence_jp;
-      });
+      const missing = word.definitions
+        .map((definition, index) => {
+          const examples = definition?.examples ?? {};
+          const hasExample = EXAMPLE_CONTEXTS.some((context) => {
+            const example = examples[context];
+            return example?.sentence_en && example?.sentence_jp;
+          });
+          return hasExample ? null : `definitions[${index}].examples`;
+        })
+        .filter(Boolean);
+      return missing.length ? { headword: word.headword, missing } : null;
+    })
+    .filter(Boolean);
+}
+
+function findMissingCommonScenes(words) {
+  return words
+    .map((word) => {
+      const missing = word.definitions
+        .map((definition, index) => {
+          const commonScenes = Array.isArray(definition?.common_scenes) ? definition.common_scenes : [];
+          const hasScene = commonScenes.some((scene) => String(scene ?? "").trim());
+          return hasScene ? null : `definitions[${index}].common_scenes`;
+        })
+        .filter(Boolean);
+      return missing.length ? { headword: word.headword, missing } : null;
+    })
+    .filter(Boolean);
+}
+
+function findMissingUsage(words) {
+  return words
+    .map((word) => {
+      const missing = [];
+      if (!word.usage.core) missing.push("usage.core");
+      if (!word.usage.patterns.length) missing.push("usage.patterns");
+      if (!word.usage.nuance) missing.push("usage.nuance");
+      if (!word.usage.common_mistake) missing.push("usage.common_mistake");
       return missing.length ? { headword: word.headword, missing } : null;
     })
     .filter(Boolean);
@@ -223,39 +281,39 @@ async function checkDbExamples() {
   const supabase = createSupabaseClient();
   const { data: words, error: wordsError } = await supabase
     .from("words")
-    .select("id, headword")
+    .select("id, headword, definitions")
     .order("headword", { ascending: true });
 
   if (wordsError) {
     throw new Error(`words check failed: ${wordsError.message}`);
   }
 
-  const wordIds = (words ?? []).map((word) => word.id);
-  const examplesByWordId = new Map();
-
-  for (const chunk of chunkArray(wordIds, 500)) {
-    const { data: examples, error: examplesError } = await supabase
-      .from("word_examples")
-      .select("word_id, level, purpose, sentence_en, sentence_jp")
-      .in("word_id", chunk);
-
-    if (examplesError) {
-      throw new Error(`word_examples check failed: ${examplesError.message}`);
-    }
-
-    for (const example of examples ?? []) {
-      const set = examplesByWordId.get(example.word_id) ?? new Set();
-      if (example.sentence_en && example.sentence_jp) {
-        set.add(`${example.level}/${example.purpose}`);
-      }
-      examplesByWordId.set(example.word_id, set);
-    }
-  }
-
   const missingWords = (words ?? [])
     .map((word) => {
-      const present = examplesByWordId.get(word.id) ?? new Set();
-      const missing = EXPECTED_COMBINATIONS.filter((combination) => !present.has(combination));
+      const definitions = Array.isArray(word.definitions) ? word.definitions : [];
+      const missing = definitions
+        .map((definition, index) => {
+          const examples = definition?.examples ?? {};
+          const hasExample = EXAMPLE_CONTEXTS.some((context) => {
+            const example = examples[context];
+            return example?.sentence_en && example?.sentence_jp;
+          });
+          return hasExample ? null : `definitions[${index}].examples`;
+        })
+        .filter(Boolean);
+      return missing.length ? { headword: word.headword, missing } : null;
+    })
+    .filter(Boolean);
+  const missingCommonScenes = (words ?? [])
+    .map((word) => {
+      const definitions = Array.isArray(word.definitions) ? word.definitions : [];
+      const missing = definitions
+        .map((definition, index) => {
+          const commonScenes = Array.isArray(definition?.common_scenes) ? definition.common_scenes : [];
+          const hasScene = commonScenes.some((scene) => String(scene ?? "").trim());
+          return hasScene ? null : `definitions[${index}].common_scenes`;
+        })
+        .filter(Boolean);
       return missing.length ? { headword: word.headword, missing } : null;
     })
     .filter(Boolean);
@@ -263,9 +321,11 @@ async function checkDbExamples() {
   return {
     checkedAt: new Date().toISOString(),
     totalWords: words?.length ?? 0,
-    expectedExamplesPerWord: EXPECTED_COMBINATIONS.length,
+    expectedExamples: "At least one casual or business example per definition.",
+    expectedCommonScenes: "Each definition should include common_scenes as short UI tags for よく使う場面.",
     missingWords,
-    ok: missingWords.length === 0,
+    missingCommonScenes,
+    ok: missingWords.length === 0 && missingCommonScenes.length === 0,
   };
 }
 
@@ -350,7 +410,9 @@ function printSummary(manifest) {
   console.log(`Input: ${manifest.inputPath}`);
   console.log(`Mode: ${manifest.dryRun ? "dry-run" : "upsert"}`);
   console.log(`Words: ${manifest.totalWords}`);
-  console.log(`Examples: ${manifest.exampleRows}/${manifest.expectedExampleRows}`);
+  console.log(`Definition examples: ${manifest.missingWords.length ? "missing" : "OK"}`);
+  console.log(`Definition common scenes: ${manifest.missingCommonScenes.length ? "missing" : "OK"}`);
+  console.log(`Legacy word_examples rows: ${manifest.legacyExampleRows}`);
   if (!manifest.dryRun) {
     console.log(`Manifest: ${path.join(manifest.outputDir, "manifest.json")}`);
   }

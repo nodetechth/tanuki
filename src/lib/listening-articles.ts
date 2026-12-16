@@ -1,6 +1,46 @@
 export type ListeningLevel = "beginner" | "intermediate" | "advanced";
 export type ListeningContentType = "shadowing" | "listening";
 export type ListeningAccent = "us" | "uk";
+export type ShadowingFocusType =
+  | "linking"
+  | "reduction"
+  | "weak_form"
+  | "flap_t"
+  | "final_consonant"
+  | "assimilation"
+  | "contraction"
+  | "rhythm"
+  | "intonation"
+  | "chunking"
+  | "r_l"
+  | "th"
+  | "v_b"
+  | "schwa";
+
+export type ShadowingFocus = {
+  type: ShadowingFocusType;
+  title: string;
+  targetText: string;
+  actualSound?: string;
+  description: string;
+};
+
+export const shadowingFocusLabels: Record<ShadowingFocusType, string> = {
+  linking: "リンキング",
+  reduction: "消失・脱落",
+  weak_form: "弱形",
+  flap_t: "フラップT",
+  final_consonant: "語末子音",
+  assimilation: "同化",
+  contraction: "短縮",
+  rhythm: "強弱リズム",
+  intonation: "抑揚",
+  chunking: "意味のかたまり",
+  r_l: "r/l",
+  th: "th",
+  v_b: "v/b",
+  schwa: "曖昧母音",
+};
 
 export type ListeningSentenceTiming = {
   start: number | null;
@@ -25,12 +65,15 @@ export type ListeningArticle = {
   date: string;
   title: string;
   description: string;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
   readTimeMinutes: number;
   wordCount: number;
   wpm: number | null;
   liked: boolean;
   audioUrl: string | null;
   audioSources?: Partial<Record<ListeningAccent, string | null>>;
+  shadowingFocus?: ShadowingFocus[];
   paragraphs: Array<{
     en: string;
     ja: string;

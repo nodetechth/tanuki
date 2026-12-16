@@ -1,14 +1,25 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
+import homeIcon from "../../assets/icons/home.png";
+import listeningIcon from "../../assets/icons/listening.png";
+import searchIcon from "../../assets/icons/search.png";
+import shadowingIcon from "../../assets/icons/shadowing.png";
 
 import { colors } from "../theme";
 import type { TabId } from "../types";
 
-const tabs: Array<{ id: TabId; label: string; icon: string }> = [
-  { id: "home", label: "ホーム", icon: "⌂" },
-  { id: "shadowing", label: "添削", icon: "◉" },
-  { id: "listening", label: "リスニング", icon: "♫" },
-  { id: "search", label: "検索", icon: "⌕" },
+const tabs: Array<{ id: TabId; label: string }> = [
+  { id: "home", label: "ホーム" },
+  { id: "shadowing", label: "添削" },
+  { id: "listening", label: "リスニング" },
+  { id: "search", label: "検索" },
 ];
+
+const tabIcons: Record<TabId, number> = {
+  home: homeIcon,
+  listening: listeningIcon,
+  search: searchIcon,
+  shadowing: shadowingIcon,
+};
 
 type BottomTabsProps = {
   activeTab: TabId;
@@ -22,22 +33,29 @@ export function BottomTabs({ activeTab, onChange }: BottomTabsProps) {
         const isActive = tab.id === activeTab;
         return (
           <Pressable
+            accessibilityLabel={tab.label}
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
             key={tab.id}
             onPress={() => onChange(tab.id)}
             style={[styles.tabButton, isActive ? styles.tabButtonActive : null]}
           >
-            <Text style={[styles.tabIcon, isActive ? styles.tabLabelActive : null]}>
-              {tab.icon}
-            </Text>
-            <Text style={[styles.tabLabel, isActive ? styles.tabLabelActive : null]}>
-              {tab.label}
-            </Text>
+            {isActive ? <View style={styles.activePill} /> : null}
+            <TabIcon active={isActive} id={tab.id} />
           </Pressable>
         );
       })}
     </View>
+  );
+}
+
+function TabIcon({ active, id }: { active: boolean; id: TabId }) {
+  return (
+    <Image
+      resizeMode="contain"
+      source={tabIcons[id]}
+      style={[styles.tabIcon, { tintColor: active ? "#ffffff" : colors.muted }]}
+    />
   );
 }
 
@@ -46,13 +64,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "rgba(255, 255, 255, 0.96)",
     borderColor: colors.line,
-    borderRadius: 28,
+    borderRadius: 32,
     borderWidth: 1,
     bottom: 24,
     flexDirection: "row",
-    gap: 6,
+    gap: 0,
     left: 18,
-    padding: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     position: "absolute",
     right: 18,
     shadowColor: "#214878",
@@ -62,28 +81,26 @@ const styles = StyleSheet.create({
   },
   tabButton: {
     alignItems: "center",
-    borderRadius: 22,
+    borderRadius: 28,
     flex: 1,
     justifyContent: "center",
-    minHeight: 54,
+    minHeight: 56,
     paddingHorizontal: 4,
   },
   tabButtonActive: {
+    backgroundColor: "transparent",
+  },
+  activePill: {
     backgroundColor: colors.blue,
+    borderRadius: 28,
+    bottom: 0,
+    left: 2,
+    position: "absolute",
+    right: 2,
+    top: 0,
   },
   tabIcon: {
-    color: colors.muted,
-    fontSize: 21,
-    fontWeight: "900",
-    lineHeight: 23,
-  },
-  tabLabel: {
-    color: colors.muted,
-    fontSize: 11,
-    fontWeight: "900",
-    marginTop: 2,
-  },
-  tabLabelActive: {
-    color: "#ffffff",
+    height: 30,
+    width: 30,
   },
 });

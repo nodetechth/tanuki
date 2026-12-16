@@ -26,6 +26,7 @@ export const shadowingArticles: Article[] = [
     date: "2026.05.05",
     wpm: 125,
     isCompleted: true,
+    shadowingCompletionCount: 2,
   },
   {
     id: "shadowing-morning-routine",

@@ -5,6 +5,22 @@ import OpenAI from "openai";
 
 const SCRIPT_DIR = path.dirname(new URL(import.meta.url).pathname);
 const PROJECT_ROOT = path.resolve(SCRIPT_DIR, "../..");
+const SHADOWING_FOCUS_TYPES = new Set([
+  "linking",
+  "reduction",
+  "weak_form",
+  "flap_t",
+  "final_consonant",
+  "assimilation",
+  "contraction",
+  "rhythm",
+  "intonation",
+  "chunking",
+  "r_l",
+  "th",
+  "v_b",
+  "schwa",
+]);
 
 const DEFAULT_INPUT = "templates/listening-articles.batch.template.json";
 const DEFAULT_OUTPUT_ROOT = "scripts/content/audio-output";
@@ -241,12 +257,55 @@ function validateArticle(article) {
   ) {
     throw new Error(`Invalid shadowing wpm: ${article.wpm}`);
   }
+  if (article.contentType === "shadowing") {
+    validateShadowingFocus(article);
+  }
   if (article.contentType === "listening" && article.wpm != null) {
     throw new Error("Listening articles must not include wpm. Use the ElevenLabs workflow for listening audio.");
   }
   if (!Number.isFinite(Number(article.wordCount)) || Number(article.wordCount) <= 0) {
     throw new Error(`Invalid wordCount: ${article.wordCount}`);
   }
+}
+
+function validateShadowingFocus(article) {
+  const focusItems = normalizeShadowingFocus(article);
+  if (focusItems.length < 2 || focusItems.length > 4) {
+    throw new Error(`${article.id} must have 2-4 shadowingFocus items.`);
+  }
+  const articleText = normalizeComparableText(article.paragraphs.map((paragraph) => paragraph.en).join(" "));
+  for (const [index, item] of focusItems.entries()) {
+    if (!SHADOWING_FOCUS_TYPES.has(item.type)) {
+      throw new Error(`${article.id} shadowingFocus[${index}] has unsupported type: ${item.type}`);
+    }
+    if (!item.title || !item.targetText || !item.description) {
+      throw new Error(`${article.id} shadowingFocus[${index}] must include title, targetText, and description.`);
+    }
+    if (!articleText.includes(normalizeComparableText(item.targetText))) {
+      throw new Error(`${article.id} shadowingFocus[${index}].targetText must appear in the article English text.`);
+    }
+  }
+}
+
+function normalizeShadowingFocus(article) {
+  const rawFocus = article.shadowingFocus ?? article.shadowing_focus ?? [];
+  return Array.isArray(rawFocus)
+    ? rawFocus.map((item) => ({
+        type: item.type,
+        title: item.title,
+        targetText: item.targetText ?? item.target_text,
+        description: item.description,
+      }))
+    : [];
+}
+
+function normalizeComparableText(value) {
+  return String(value)
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[^a-z0-9'\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function buildInstructions({ article, defaults, targetWpm }) {

@@ -2,6 +2,12 @@
 
 ## 1. 仮想環境を有効化
 
+初回作成時は、Next.jsの本番ビルドがプロジェクト外リンクを読まないよう `--copies` を付けます。
+
+```bash
+python3 -m venv --copies venv
+```
+
 ```bash
 cd scripts/tanuki-word-gen
 source venv/bin/activate
@@ -28,6 +34,9 @@ python generate_sample_words.py
 ```
 
 output/words_batch_input.jsonl が生成される
+
+このJSONLには、各単語の意味ごとに `casual` / `business` 例文を作るプロンプトが入っています。
+以前の「初級/中級/上級 × カジュアル/ビジネス/試験」の9例文形式は使いません。
 
 ## 4. OpenAIダッシュボードでBatch Jobを作成
 

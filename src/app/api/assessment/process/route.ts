@@ -2,7 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { processSubmissionAssessment } from "@/lib/assessment/process-submission";
 import { getRequestUserId } from "@/lib/auth";
-import { getPracticeSourceFromSubmission } from "@/lib/practice-sources";
+import { getPracticeSourceFromSubmissionServer } from "@/lib/practice-sources-server";
 import { getSubmission } from "@/lib/submission-store";
 
 const schema = z.object({
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const practiceSource = getPracticeSourceFromSubmission(submission);
+  const practiceSource = await getPracticeSourceFromSubmissionServer(submission);
   if (!practiceSource) {
     return NextResponse.json({ error: "Practice source not found" }, { status: 400 });
   }

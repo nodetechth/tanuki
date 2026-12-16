@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "batchId": "2026-05-ui-sample-001",
+  "notes": "UIチェック用のシャドーイング1本とリスニング1本。音声生成前のためstatus=draftでDBへ投入する。",
+  "ttsDefaults": {
+    "provider": "openai",
+    "model": "gpt-4o-mini-tts",
+    "voice": "coral",
+    "responseFormat": "mp3",
+    "speed": 1,
+    "instructions": "Speak clearly in natural American English for an English-learning exercise. Keep a calm, friendly, professional tone. Use natural sentence stress and short pauses between paragraphs."
+  },
+  "articles": [
+    {
+      "id": "shadowing-ui-sample-project-reply",
+      "contentType": "shadowing",
+      "category": "ビジネス",
+      "level": "intermediate",
+      "levelLabel": "中級",
+      "publishedAt": "2026-05-15",
+      "title": "A Quick Client Reply",
+      "description": "短い顧客返信を共有し、次の作業を伝える練習。",
+      "targetDurationSeconds": 20,
+      "wordCount": 42,
+      "wpm": 126,
+      "audioUrl": null,
+      "shadowingFocus": [
+        {
+          "type": "weak_form",
+          "title": "to の弱形",
+          "targetText": "to share",
+          "actualSound": "トゥー シェアではなく、タシェアに近い",
+          "description": "to は文の中で弱く短く読まれ、次の動詞につながります。"
+        },
+        {
+          "type": "linking",
+          "title": "replied this の連結",
+          "targetText": "replied this",
+          "actualSound": "リプライド ディスではなく、リプライディスに近い",
+          "description": "単語の境目をなめらかにつなげる練習です。"
+        },
+        {
+          "type": "rhythm",
+          "title": "強く読む語のリズム",
+          "targetText": "choose the strongest example",
+          "actualSound": "choose / strongest / example を中心に強く読む",
+          "description": "内容語を強く、機能語を軽く読むと自然なリズムになります。"
+        }
+      ],
+      "tts": {
+        "status": "pending",
+        "voice": "coral",
+        "instructions": "Speak clearly for a shadowing exercise. Keep the rhythm steady and leave a brief pause after each sentence."
+      },
+      "paragraphs": [
+        {
+          "en": "Before we start the call, I want to share one small update. The customer replied this morning and confirmed the new schedule. Our next step is to review the draft together, choose the strongest example, and send the final version by Friday.",
+          "ja": "通話を始める前に、小さな進捗を一つ共有します。顧客は今朝返信し、新しいスケジュールを確認しました。次のステップは、下書きを一緒に確認し、最も強い例を選び、金曜日までに最終版を送ることです。"
+        }
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "listening-ui-sample-remote-onboarding",
+      "contentType": "listening",
+      "category": "ビジネス",
+      "level": "intermediate",
+      "levelLabel": "中級",
+      "publishedAt": "2026-05-15",
+      "title": "Helping New Remote Teammates",
+      "description": "リモートで参加する新メンバーを早くなじませる方法。",
+      "targetDurationSeconds": 135,
+      "wordCount": 284,
+      "audioUrl": null,
+      "audioSources": {
+        "us": null,
+        "uk": null
+      },
+      "tts": {
+        "status": "pending",
+        "provider": "elevenlabs",
+        "model": "eleven_multilingual_v2",
+        "voices": {
+          "us": {
+            "voiceId": "ELEVENLABS_US_VOICE_ID",
+            "label": "American English"
+          },
+          "uk": {
+            "voiceId": "ELEVENLABS_UK_VOICE_ID",
+            "label": "British English"
+          }
+        },
+        "instructions": "Speak clearly for a listening exercise. Keep a calm pace and use natural pauses between paragraphs."
+      },
+      "paragraphs": [
+        {
+          "en": "Starting a new job remotely can feel efficient, but it can also feel lonely. A new teammate may receive many documents, meeting links, and chat messages before understanding how the team really works. Without small conversations in the office, simple questions can become surprisingly hard to ask.",
+          "ja": "リモートで新しい仕事を始めることは効率的に感じられますが、孤独に感じることもあります。新しいメンバーは、チームが実際にどう動いているかを理解する前に、多くの資料、会議リンク、チャットメッセージを受け取るかもしれません。オフィスでの小さな会話がないと、簡単な質問でも意外に聞きづらくなります。",
+          "sentences": [
+            {
+              "id": "p1-s1",
+              "en": "Starting a new job remotely can feel efficient, but it can also feel lonely.",
+              "ja": "リモートで新しい仕事を始めることは効率的に感じられますが、孤独に感じることもあります。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p1-s2",
+              "en": "A new teammate may receive many documents, meeting links, and chat messages before understanding how the team really works.",
+              "ja": "新しいメンバーは、チームが実際にどう動いているかを理解する前に、多くの資料、会議リンク、チャットメッセージを受け取るかもしれません。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p1-s3",
+              "en": "Without small conversations in the office, simple questions can become surprisingly hard to ask.",
+              "ja": "オフィスでの小さな会話がないと、簡単な質問でも意外に聞きづらくなります。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            }
+          ]
+        },
+        {
+          "en": "Managers can make remote onboarding easier by creating a clear first week. Instead of sending every file at once, they can choose three essential tasks and explain why each one matters. A short welcome call also helps. During the call, the manager can introduce the project, name the main contacts, and leave time for practical questions.",
+          "ja": "マネージャーは、最初の1週間を明確にすることで、リモートのオンボーディングを楽にできます。すべてのファイルを一度に送るのではなく、重要なタスクを3つ選び、それぞれがなぜ大切なのかを説明できます。短い歓迎の通話も役立ちます。その通話で、マネージャーはプロジェクトを紹介し、主な連絡先を伝え、実務的な質問の時間を残すことができます。",
+          "sentences": [
+            {
+              "id": "p2-s1",
+              "en": "Managers can make remote onboarding easier by creating a clear first week.",
+              "ja": "マネージャーは、最初の1週間を明確にすることで、リモートのオンボーディングを楽にできます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p2-s2",
+              "en": "Instead of sending every file at once, they can choose three essential tasks and explain why each one matters.",
+              "ja": "すべてのファイルを一度に送るのではなく、重要なタスクを3つ選び、それぞれがなぜ大切なのかを説明できます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p2-s3",
+              "en": "A short welcome call also helps.",
+              "ja": "短い歓迎の通話も役立ちます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p2-s4",
+              "en": "During the call, the manager can introduce the project, name the main contacts, and leave time for practical questions.",
+              "ja": "その通話で、マネージャーはプロジェクトを紹介し、主な連絡先を伝え、実務的な質問の時間を残すことができます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            }
+          ]
+        },
+        {
+          "en": "Teams should also build routines that make connection normal. For example, a buddy can check in for ten minutes each day, or the team can keep a shared list of useful links and common decisions. These small habits reduce confusion and help new people feel comfortable contributing sooner.",
+          "ja": "チームは、つながりを自然にする習慣も作るべきです。たとえば、バディが毎日10分確認したり、チームが便利なリンクやよくある判断を共有リストにまとめたりできます。こうした小さな習慣は混乱を減らし、新しい人がより早く安心して貢献できるようにします。",
+          "sentences": [
+            {
+              "id": "p3-s1",
+              "en": "Teams should also build routines that make connection normal.",
+              "ja": "チームは、つながりを自然にする習慣も作るべきです。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p3-s2",
+              "en": "For example, a buddy can check in for ten minutes each day, or the team can keep a shared list of useful links and common decisions.",
+              "ja": "たとえば、バディが毎日10分確認したり、チームが便利なリンクやよくある判断を共有リストにまとめたりできます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p3-s3",
+              "en": "These small habits reduce confusion and help new people feel comfortable contributing sooner.",
+              "ja": "こうした小さな習慣は混乱を減らし、新しい人がより早く安心して貢献できるようにします。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            }
+          ]
+        },
+        {
+          "en": "Good onboarding does not need to be complicated. What matters is that the new teammate knows where to look, who to ask, and what success looks like in the first month. Clear expectations reduce stress, especially when people cannot read the mood of a room. After the first week, the manager should ask what felt useful and what was still unclear. That feedback can improve the process for the next person. In a remote team, onboarding is not only about sharing information. It is also about making someone feel that they already belong. When this support is planned carefully, new employees spend less time guessing and more time learning the work that actually matters.",
+          "ja": "良いオンボーディングは複雑である必要はありません。大切なのは、新しいメンバーがどこを見ればよいか、誰に聞けばよいか、最初の1か月で何が成功なのかを知っていることです。部屋の雰囲気を読めないリモート環境では、明確な期待値がストレスを減らします。最初の1週間が終わったら、マネージャーは何が役立ち、何がまだ不明だったかを聞くべきです。そのフィードバックは次の人のためにプロセスを改善できます。リモートチームでのオンボーディングは、情報共有だけではありません。すでにチームの一員だと感じてもらうことでもあります。この支援を丁寧に設計すると、新入社員は迷う時間を減らし、本当に重要な仕事を学ぶ時間を増やせます。",
+          "sentences": [
+            {
+              "id": "p4-s1",
+              "en": "Good onboarding does not need to be complicated.",
+              "ja": "良いオンボーディングは複雑である必要はありません。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s2",
+              "en": "What matters is that the new teammate knows where to look, who to ask, and what success looks like in the first month.",
+              "ja": "大切なのは、新しいメンバーがどこを見ればよいか、誰に聞けばよいか、最初の1か月で何が成功なのかを知っていることです。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s3",
+              "en": "Clear expectations reduce stress, especially when people cannot read the mood of a room.",
+              "ja": "部屋の雰囲気を読めないリモート環境では、明確な期待値がストレスを減らします。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s4",
+              "en": "After the first week, the manager should ask what felt useful and what was still unclear.",
+              "ja": "最初の1週間が終わったら、マネージャーは何が役立ち、何がまだ不明だったかを聞くべきです。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s5",
+              "en": "That feedback can improve the process for the next person.",
+              "ja": "そのフィードバックは次の人のためにプロセスを改善できます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s6",
+              "en": "In a remote team, onboarding is not only about sharing information.",
+              "ja": "リモートチームでのオンボーディングは、情報共有だけではありません。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s7",
+              "en": "It is also about making someone feel that they already belong.",
+              "ja": "すでにチームの一員だと感じてもらうことでもあります。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            },
+            {
+              "id": "p4-s8",
+              "en": "When this support is planned carefully, new employees spend less time guessing and more time learning the work that actually matters.",
+              "ja": "この支援を丁寧に設計すると、新入社員は迷う時間を減らし、本当に重要な仕事を学ぶ時間を増やせます。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": { "start": null, "end": null },
+                "uk": { "start": null, "end": null }
+              }
+            }
+          ]
+        }
+      ],
+      "status": "draft"
+    }
+  ]
+}

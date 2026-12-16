@@ -4,6 +4,22 @@ import { appUrl } from "@/lib/env";
 import { getRequestUser } from "@/lib/auth";
 import { getStripe } from "@/lib/stripe";
 
+function isAllowedRedirectUrl(value: string | undefined) {
+  if (!value) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === "tanuki:") {
+      return true;
+    }
+    return parsed.origin === appUrl();
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const stripe = getStripe();
 
@@ -21,6 +37,17 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "ログインしてください。" }, { status: 401 });
   }
+
+  const body = (await request.json().catch(() => ({}))) as {
+    cancelUrl?: string;
+    returnUrl?: string;
+  };
+  const successUrl = isAllowedRedirectUrl(body.returnUrl)
+    ? body.returnUrl
+    : `${appUrl()}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+  const cancelUrl = isAllowedRedirectUrl(body.cancelUrl)
+    ? body.cancelUrl
+    : `${appUrl()}/?checkout=cancelled`;
 
   const billing = await getOrCreateBillingRow(user.id);
   let customerId = billing.stripeCustomerId;
@@ -55,8 +82,8 @@ export async function POST(request: NextRequest) {
         quantity: 1,
       },
     ],
-    success_url: `${appUrl()}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${appUrl()}/?checkout=cancelled`,
+    success_url: successUrl,
+    cancel_url: cancelUrl,
   });
 
   return NextResponse.json({ url: session.url });

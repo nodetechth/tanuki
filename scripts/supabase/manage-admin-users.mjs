@@ -240,7 +240,7 @@ function parseArgs(args) {
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (!arg.startsWith("--")) continue;
-    const key = arg.slice(2);
+    const key = arg.slice(2).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
     const next = args[index + 1];
     if (!next || next.startsWith("--")) {
       options[key] = "true";

@@ -1,39 +1,51 @@
 import type { Session, User } from "@supabase/supabase-js";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { appConfig } from "../config";
+import { normalizeAuthError, userError } from "../lib/errorMessages";
 import { hasSupabaseConfig, supabase } from "../lib/supabase";
 
+const passwordRecoveryPendingKey = "tanuki:auth:password-recovery-pending";
+const lastHandledAuthUrlKey = "tanuki:auth:last-handled-url";
+
+function authRedirectUrl(flow: "signup" | "recovery") {
+  return `${appConfig.appUrl}/auth/callback?target=mobile&flow=${flow}`;
+}
+
 export type AuthState = {
+  clearFeedback: () => void;
   configured: boolean;
   error: string | null;
   loading: boolean;
   message: string | null;
+  passwordRecovery: boolean;
+  resetPasswordForEmail: (email: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   signUpWithPassword: (email: string, password: string) => Promise<void>;
   session: Session | null;
   signOut: () => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   user: User | null;
 };
 
 function getAuthErrorMessage(message: string) {
-  const normalized = message.toLowerCase();
-  if (normalized.includes("invalid login credentials")) {
-    return "メールアドレスまたはパスワードが正しくありません。";
+  return normalizeAuthError(message);
+}
+
+function getAuthUrlParam(url: URL, key: string) {
+  const searchValue = url.searchParams.get(key);
+  if (searchValue) {
+    return searchValue;
   }
-  if (normalized.includes("user already registered") || normalized.includes("already registered")) {
-    return "このメールアドレスは登録済みです。ログインをお試しください。";
+
+  const hash = url.hash.startsWith("#") ? url.hash.slice(1) : url.hash;
+  if (!hash) {
+    return null;
   }
-  if (normalized.includes("email not confirmed")) {
-    return "メール確認が完了していません。届いたメールを確認してください。";
-  }
-  if (normalized.includes("password should be at least") || normalized.includes("weak password")) {
-    return "パスワードは6文字以上で設定してください。";
-  }
-  if (normalized.includes("rate limit") || normalized.includes("security purposes")) {
-    return "短時間に複数回送信されています。少し待ってから再送信してください。";
-  }
-  return message;
+
+  return new URLSearchParams(hash).get(key);
 }
 
 export function useAuth(): AuthState {
@@ -41,21 +53,71 @@ export function useAuth(): AuthState {
   const [loading, setLoading] = useState(hasSupabaseConfig);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+
+  const clearFeedback = useCallback(() => {
+    setError(null);
+    setMessage(null);
+  }, []);
 
   const handleAuthUrl = useCallback(async (url: string | null) => {
     if (!url || !supabase) {
       return;
     }
 
-    const parsedUrl = new URL(url);
-    const code = parsedUrl.searchParams.get("code");
-    if (!code) {
+    const lastHandledUrl = await AsyncStorage.getItem(lastHandledAuthUrlKey);
+    if (lastHandledUrl === url) {
+      return;
+    }
+    await AsyncStorage.setItem(lastHandledAuthUrlKey, url);
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      setError(userError("認証リンクを読み取れませんでした。もう一度、再設定メールを送信してください。", "E-AUTH-002"));
       return;
     }
 
-    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-    if (exchangeError) {
-      setError(getAuthErrorMessage(exchangeError.message));
+    const authError = getAuthUrlParam(parsedUrl, "error_description") ?? getAuthUrlParam(parsedUrl, "error");
+    if (authError) {
+      setError(getAuthErrorMessage(authError));
+      return;
+    }
+
+    const code = getAuthUrlParam(parsedUrl, "code");
+    const recoveryType =
+      getAuthUrlParam(parsedUrl, "type") === "recovery" ||
+      getAuthUrlParam(parsedUrl, "flow") === "recovery";
+    const accessToken = getAuthUrlParam(parsedUrl, "access_token");
+    const refreshToken = getAuthUrlParam(parsedUrl, "refresh_token");
+    const pendingRecovery = await AsyncStorage.getItem(passwordRecoveryPendingKey);
+    const isRecoveryUrl = recoveryType || pendingRecovery === "true";
+
+    if (code) {
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      if (exchangeError) {
+        await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+        setError(getAuthErrorMessage(exchangeError.message));
+        return;
+      }
+    } else if (accessToken && refreshToken) {
+      const { error: setSessionError } = await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+      if (setSessionError) {
+        await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+        setError(getAuthErrorMessage(setSessionError.message));
+        return;
+      }
+    } else {
+      return;
+    }
+
+    if (isRecoveryUrl) {
+      setPasswordRecovery(true);
+      setMessage("新しいパスワードを設定してください。");
       return;
     }
 
@@ -69,8 +131,17 @@ export function useAuth(): AuthState {
 
     let isMounted = true;
 
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
       if (!isMounted) {
+        return;
+      }
+      if (sessionError) {
+        const pendingRecovery = await AsyncStorage.getItem(passwordRecoveryPendingKey);
+        if (pendingRecovery !== "true") {
+          setError(getAuthErrorMessage(sessionError.message));
+        }
+        setSession(null);
+        setLoading(false);
         return;
       }
       setSession(data.session ?? null);
@@ -82,8 +153,12 @@ export function useAuth(): AuthState {
       void handleAuthUrl(url);
     });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === "PASSWORD_RECOVERY") {
+        setPasswordRecovery(true);
+        setMessage("新しいパスワードを設定してください。");
+      }
     });
 
     return () => {
@@ -96,11 +171,20 @@ export function useAuth(): AuthState {
   const validateEmailAndPassword = useCallback((email: string, password: string) => {
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      setError("メールアドレスを入力してください。");
+      setError(userError("メールアドレスを入力してください。", "E-AUTH-001"));
       return null;
     }
     if (password.length < 6) {
-      setError("パスワードは6文字以上で入力してください。");
+      setError(userError("パスワードは6文字以上で入力してください。", "E-AUTH-001"));
+      return null;
+    }
+    return trimmedEmail;
+  }, []);
+
+  const validateEmail = useCallback((email: string) => {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError(userError("メールアドレスを入力してください。", "E-AUTH-001"));
       return null;
     }
     return trimmedEmail;
@@ -108,7 +192,7 @@ export function useAuth(): AuthState {
 
   const signUpWithPassword = useCallback(async (email: string, password: string) => {
     if (!supabase) {
-      setError("Supabase環境変数が未設定です。");
+      setError(userError("認証設定が見つかりません。開発環境の設定を確認してください。", "E-AUTH-002"));
       return;
     }
 
@@ -119,14 +203,15 @@ export function useAuth(): AuthState {
 
     setError(null);
     setMessage(null);
+    setPasswordRecovery(false);
+    await AsyncStorage.removeItem(passwordRecoveryPendingKey);
     setLoading(true);
 
-    const redirectTo = Linking.createURL("auth/callback");
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: trimmedEmail,
       password,
       options: {
-        emailRedirectTo: redirectTo,
+        emailRedirectTo: authRedirectUrl("signup"),
       },
     });
 
@@ -147,7 +232,7 @@ export function useAuth(): AuthState {
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     if (!supabase) {
-      setError("Supabase環境変数が未設定です。");
+      setError(userError("認証設定が見つかりません。開発環境の設定を確認してください。", "E-AUTH-002"));
       return;
     }
 
@@ -158,6 +243,8 @@ export function useAuth(): AuthState {
 
     setError(null);
     setMessage(null);
+    setPasswordRecovery(false);
+    await AsyncStorage.removeItem(passwordRecoveryPendingKey);
     setLoading(true);
 
     const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -175,26 +262,91 @@ export function useAuth(): AuthState {
     setMessage("ログインしました。");
   }, [validateEmailAndPassword]);
 
+  const resetPasswordForEmail = useCallback(async (email: string) => {
+    if (!supabase) {
+      setError(userError("認証設定が見つかりません。開発環境の設定を確認してください。", "E-AUTH-002"));
+      return;
+    }
+
+    const trimmedEmail = validateEmail(email);
+    if (!trimmedEmail) {
+      return;
+    }
+
+    setError(null);
+    setMessage(null);
+    await AsyncStorage.setItem(passwordRecoveryPendingKey, "true");
+    setLoading(true);
+
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+      redirectTo: authRedirectUrl("recovery"),
+    });
+
+    setLoading(false);
+
+    if (resetError) {
+      await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+      setError(getAuthErrorMessage(resetError.message));
+      return;
+    }
+
+    setMessage("パスワード再設定メールを送りました。メール内のリンクを開いてください。");
+  }, [validateEmail]);
+
+  const updatePassword = useCallback(async (password: string) => {
+    if (!supabase) {
+      setError(userError("認証設定が見つかりません。開発環境の設定を確認してください。", "E-AUTH-002"));
+      return;
+    }
+    if (password.length < 6) {
+      setError(userError("パスワードは6文字以上で入力してください。", "E-AUTH-001"));
+      return;
+    }
+
+    setError(null);
+    setMessage(null);
+    setLoading(true);
+
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+
+    setLoading(false);
+
+    if (updateError) {
+      setError(getAuthErrorMessage(updateError.message));
+      return;
+    }
+
+    setPasswordRecovery(false);
+    await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+    setMessage("パスワードを更新しました。");
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!supabase) {
       return;
     }
     setError(null);
     setMessage(null);
+    setPasswordRecovery(false);
+    await AsyncStorage.removeItem(passwordRecoveryPendingKey);
     await supabase.auth.signOut();
   }, []);
 
   const user = useMemo(() => session?.user ?? null, [session]);
 
   return {
+    clearFeedback,
     configured: hasSupabaseConfig,
     error,
     loading,
     message,
+    passwordRecovery,
+    resetPasswordForEmail,
     signInWithPassword,
     signUpWithPassword,
     session,
     signOut,
+    updatePassword,
     user,
   };
 }

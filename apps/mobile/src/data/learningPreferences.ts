@@ -15,7 +15,6 @@ export const learningPurposes: Array<{
   id: LearningPurpose;
   label: string;
 }> = [
-  { id: "casual", label: "カジュアル", description: "友人・家族・日常シーン" },
-  { id: "business", label: "ビジネス", description: "会議・交渉・プレゼン" },
-  { id: "toeic", label: "試験", description: "TOEIC / 資格出題傾向に沿った文体" },
+  { id: "casual", label: "カジュアル", description: "日常会話で自然に使う例文" },
+  { id: "business", label: "ビジネス", description: "仕事の場面で自然に使う例文" },
 ];

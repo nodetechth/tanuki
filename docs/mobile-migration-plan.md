@@ -64,6 +64,23 @@ iPhoneシミュレーターで開く場合:
 npm run mobile:ios
 ```
 
+`CommandError: No development build (jp.nodetech.tanuki) ...` が出る場合は、SimulatorにTanuki専用のDevelopment Buildが未インストールです。次のどちらかで起動してください。
+
+Expo Goで一時確認する場合:
+
+```bash
+cd apps/mobile
+npm run ios:go
+```
+
+Development Buildで確認する場合:
+
+```bash
+cd apps/mobile
+npm run dev-build:ios-simulator
+npm run dev-client
+```
+
 Androidエミュレーターで開く場合:
 
 ```bash
@@ -104,19 +121,22 @@ npx eas login
 iPhone実機用のDevelopment Buildを作る場合:
 
 ```bash
-npm run mobile:dev-build:ios
+cd apps/mobile
+npm run dev-build:ios
 ```
 
 iOS Simulator用に作る場合:
 
 ```bash
-npm run mobile:dev-build:ios-simulator
+cd apps/mobile
+npm run dev-build:ios-simulator
 ```
 
 Android実機用に作る場合:
 
 ```bash
-npm run mobile:dev-build:android
+cd apps/mobile
+npm run dev-build:android
 ```
 
 ビルド完了後、EASが表示するQRコードまたはURLから端末へインストールします。
@@ -125,13 +145,148 @@ npm run mobile:dev-build:android
 
 ```bash
 cd apps/mobile
-npx expo start --dev-client
+npm run dev-client
 ```
 
 Supabase Authを確認する前に、Supabase Dashboardの `Authentication > URL Configuration` のRedirect URLsへ以下を追加してください。
 
 ```text
 tanuki://auth/callback
+```
+
+## PC起動後にWebアプリとiOS Simulatorを0から立ち上げる
+
+Mac上に仮想iPhoneを表示してモバイルアプリを確認する場合は、実機iPhoneは不要です。iOS Simulatorを使います。
+
+ターミナルは2つ開いて使います。
+
+| ターミナル | 用途 |
+|---|---|
+| ターミナル1 | Webアプリ/APIサーバー |
+| ターミナル2 | モバイルアプリのMetroサーバーとSimulator操作 |
+
+### 1. Webアプリ/APIを起動する
+
+単語検索API、記事API、ログイン連携を確認する場合は、Webアプリも起動しておきます。
+
+ターミナル1:
+
+```bash
+cd /Users/hiro/Downloads/1_tanuki
+npm run dev
+```
+
+起動後、ブラウザで以下を開ければOKです。
+
+```text
+http://localhost:3000
+```
+
+このターミナルは閉じずにそのままにします。
+
+### 2. iOS Simulatorを起動する
+
+ターミナル2:
+
+```bash
+open -a Simulator
+```
+
+Simulatorアプリが開いたら、Mac上部メニューから以下を選びます。
+
+```text
+File > Open Simulator > iOS 26.2 > iPhone 17
+```
+
+iPhone 17が表示されればOKです。別のiPhone機種でも、起動できれば確認は可能です。
+
+### 3. モバイルアプリのMetroサーバーを起動する
+
+ターミナル2で、次を実行します。
+
+```bash
+cd /Users/hiro/Downloads/1_tanuki/apps/mobile
+npm run dev-client
+```
+
+このターミナルも閉じずにそのままにします。モバイルアプリへ最新コードを届けるサーバーです。
+
+### 4. Simulator内でTanukiアプリを開く
+
+別のターミナルをもう1つ開くか、Metroを止めない別タブで次を実行します。
+
+```bash
+xcrun simctl launch booted jp.nodetech.tanuki
+```
+
+`jp.nodetech.tanuki: 73947` のように数字が表示されれば起動成功です。数字は毎回変わるプロセスIDです。
+
+### 5. 変更が反映されない場合
+
+Metroを起動しているターミナルで `r` を押します。
+
+```text
+r
+```
+
+アプリがリロードされます。
+
+それでも反映されない場合は、アプリだけ再起動します。
+
+```bash
+xcrun simctl terminate booted jp.nodetech.tanuki
+xcrun simctl launch booted jp.nodetech.tanuki
+```
+
+### 6. ポートが埋まっていると言われた場合
+
+`Port 8081 is running this app in another window` と出た場合は、Metroが二重起動しています。まず使っているポートを確認します。
+
+```bash
+lsof -nP -iTCP:8081 -sTCP:LISTEN
+lsof -nP -iTCP:8082 -sTCP:LISTEN
+```
+
+表示された `PID` を止めます。
+
+```bash
+kill <PID>
+```
+
+例:
+
+```bash
+kill 74129
+```
+
+その後、もう一度起動します。
+
+```bash
+cd /Users/hiro/Downloads/1_tanuki/apps/mobile
+npm run dev-client
+```
+
+### 7. よく使う最短手順
+
+ターミナル1:
+
+```bash
+cd /Users/hiro/Downloads/1_tanuki
+npm run dev
+```
+
+ターミナル2:
+
+```bash
+open -a Simulator
+cd /Users/hiro/Downloads/1_tanuki/apps/mobile
+npm run dev-client
+```
+
+ターミナル3:
+
+```bash
+xcrun simctl launch booted jp.nodetech.tanuki
 ```
 
 モバイル用 `.env` には公開値だけを入れます。
@@ -246,12 +401,12 @@ Homeへ進む
 | 項目 | 選択肢 |
 |---|---|
 | レベル | 初級 / 中級 / 上級 |
-| 用途 | カジュアル / ビジネス / 試験 |
+| 用途 | カジュアル / ビジネス |
 
 表示文:
 
 ```text
-選択した用途・レベルであなたに合わせた英語の例文を作成します。
+選択した用途で、意味ごとに自然な英語例文を表示します。
 ```
 
 受け皿のDB:

@@ -1,9 +1,12 @@
+import { shadowingFocusLabels } from "@/lib/listening-articles";
 import type {
   ListeningAccent,
   ListeningArticle,
   ListeningContentType,
   ListeningLevel,
   ListeningSentence,
+  ShadowingFocus,
+  ShadowingFocusType,
 } from "@/lib/listening-articles";
 
 export type ListeningArticleRow = {
@@ -14,12 +17,15 @@ export type ListeningArticleRow = {
   level_label: string;
   title: string;
   description: string;
+  image_url?: string | null;
+  image_alt?: string | null;
   body: unknown;
   read_time_minutes: number;
   word_count: number;
   wpm: number | null;
   audio_url: string | null;
   audio_sources?: Partial<Record<ListeningAccent, string | null>> | null;
+  shadowing_focus?: unknown;
   published_at: string;
 };
 
@@ -33,14 +39,60 @@ export function listeningArticleFromRow(row: ListeningArticleRow): ListeningArti
     date: formatArticleDate(row.published_at),
     title: row.title,
     description: row.description,
+    imageUrl: row.image_url ?? null,
+    imageAlt: row.image_alt ?? null,
     readTimeMinutes: Number(row.read_time_minutes) || 1,
     wordCount: Number(row.word_count) || 0,
     wpm: row.wpm === null ? null : Number(row.wpm) || null,
     liked: false,
     audioUrl: row.audio_url,
     audioSources: isRecord(row.audio_sources) ? row.audio_sources : undefined,
+    shadowingFocus: parseShadowingFocus(row.shadowing_focus),
     paragraphs: parseParagraphs(row.body),
   };
+}
+
+function parseShadowingFocus(value: unknown): ShadowingFocus[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+
+  const focus: ShadowingFocus[] = [];
+  for (const item of value) {
+    const record = isRecord(item) ? item : {};
+    const type = String(record.type ?? "");
+    if (!isShadowingFocusType(type)) {
+      continue;
+    }
+    const title = String(record.title ?? shadowingFocusLabels[type]);
+    const targetText = String(record.targetText ?? record.target_text ?? "");
+    const description = String(record.description ?? "");
+    if (!targetText || !description) {
+      continue;
+    }
+    const focusItem: ShadowingFocus = {
+      type,
+      title,
+      targetText,
+      description,
+    };
+    const actualSound =
+      typeof record.actualSound === "string"
+        ? record.actualSound
+        : typeof record.actual_sound === "string"
+          ? record.actual_sound
+          : undefined;
+    if (actualSound) {
+      focusItem.actualSound = actualSound;
+    }
+    focus.push(focusItem);
+  }
+
+  return focus.length ? focus : undefined;
+}
+
+function isShadowingFocusType(value: string): value is ShadowingFocusType {
+  return value in shadowingFocusLabels;
 }
 
 function parseParagraphs(value: unknown): ListeningArticle["paragraphs"] {

@@ -17,8 +17,25 @@ import sys
 from pathlib import Path
 
 
-LEVELS = ("beginner", "intermediate", "advanced")
-PURPOSES = ("casual", "business", "toeic")
+EXAMPLE_CONTEXTS = ("casual", "business")
+
+
+def normalize_usage(item: dict) -> dict:
+    raw = item.get("usage") if isinstance(item.get("usage"), dict) else {}
+    patterns = []
+    for pattern in raw.get("patterns", []):
+        if not isinstance(pattern, dict):
+            continue
+        phrase = str(pattern.get("phrase", "")).strip()
+        meaning = str(pattern.get("meaning", "")).strip()
+        if phrase or meaning:
+            patterns.append({"phrase": phrase, "meaning": meaning})
+    return {
+        "core": str(raw.get("core") or item.get("usage_notes", "")).strip(),
+        "patterns": patterns,
+        "nuance": str(raw.get("nuance", "")).strip(),
+        "common_mistake": str(raw.get("common_mistake") or raw.get("commonMistake") or "").strip(),
+    }
 
 
 def sql_quote(value: str) -> str:
@@ -40,15 +57,25 @@ def parse_batch_output(path: Path) -> list[dict]:
 
 
 def validate_word(item: dict) -> None:
-    examples = item.get("examples", {})
     missing: list[str] = []
-    for level in LEVELS:
-        for purpose in PURPOSES:
-            example = examples.get(level, {}).get(purpose, {})
-            if not example.get("sentence_en") or not example.get("sentence_jp"):
-                missing.append(f"{level}/{purpose}")
+    definitions = item.get("definitions", [])
+    if not isinstance(definitions, list) or not definitions:
+        missing.append("definitions")
+    for index, definition in enumerate(definitions if isinstance(definitions, list) else []):
+        examples = definition.get("examples", {}) if isinstance(definition, dict) else {}
+        common_scenes = definition.get("common_scenes", []) if isinstance(definition, dict) else []
+        has_common_scene = isinstance(common_scenes, list) and any(str(scene).strip() for scene in common_scenes)
+        has_example = any(
+            examples.get(context, {}).get("sentence_en")
+            and examples.get(context, {}).get("sentence_jp")
+            for context in EXAMPLE_CONTEXTS
+        )
+        if not has_common_scene:
+            missing.append(f"definitions[{index}].common_scenes")
+        if not has_example:
+            missing.append(f"definitions[{index}].examples")
     if missing:
-        raise ValueError(f"{item.get('word', '?')} missing examples: {', '.join(missing)}")
+        raise ValueError(f"{item.get('word', '?')} missing definition details: {', '.join(missing)}")
 
 
 def build_seed_sql(words: list[dict]) -> str:
@@ -63,41 +90,27 @@ def build_seed_sql(words: list[dict]) -> str:
         word = item["word"]
         definitions = json.dumps(item.get("definitions", []), ensure_ascii=False)
         synonyms = json.dumps(item.get("synonyms", []), ensure_ascii=False)
+        usage = json.dumps(normalize_usage(item), ensure_ascii=False)
         usage_notes = item.get("usage_notes", "")
         phonetic_jp = item.get("phonetic_jp", "")
         ipa = item.get("stress", "")
 
         lines.append(
             "insert into public.words "
-            "(headword, phonetic_jp, ipa, definitions, usage_notes, synonyms) values "
+            "(headword, phonetic_jp, ipa, definitions, usage, usage_notes, synonyms) values "
             f"({sql_quote(word)}, {sql_quote(phonetic_jp)}, {sql_quote(ipa)}, "
-            f"{sql_quote(definitions)}::jsonb, {sql_quote(usage_notes)}, "
+            f"{sql_quote(definitions)}::jsonb, {sql_quote(usage)}::jsonb, {sql_quote(usage_notes)}, "
             f"{sql_quote(synonyms)}::jsonb) "
             "on conflict (headword) do update set "
             "phonetic_jp = excluded.phonetic_jp, "
             "ipa = excluded.ipa, "
             "definitions = excluded.definitions, "
+            "usage = excluded.usage, "
             "usage_notes = excluded.usage_notes, "
             "synonyms = excluded.synonyms, "
             "updated_at = now();"
         )
 
-        for level in LEVELS:
-            for purpose in PURPOSES:
-                example = item["examples"][level][purpose]
-                lines.append(
-                    "insert into public.word_examples "
-                    "(word_id, level, purpose, sentence_en, sentence_jp) "
-                    "select id, "
-                    f"{sql_quote(level)}, {sql_quote(purpose)}, "
-                    f"{sql_quote(example['sentence_en'])}, {sql_quote(example['sentence_jp'])} "
-                    "from public.words "
-                    f"where headword = {sql_quote(word)} "
-                    "on conflict (word_id, level, purpose) do update set "
-                    "sentence_en = excluded.sentence_en, "
-                    "sentence_jp = excluded.sentence_jp, "
-                    "updated_at = now();"
-                )
         lines.append("")
 
     return "\n".join(lines)

@@ -187,8 +187,10 @@ export function getPreferredExample(
   purpose: WordPurpose,
 ) {
   return (
-    entry.examples[level]?.[purpose] ??
-    entry.examples[level]?.business ??
-    entry.examples.intermediate.business
+    entry.examples?.[level]?.[purpose] ??
+    entry.examples?.[level]?.business ??
+    entry.examples?.intermediate?.business ??
+    entry.definitions.find((definition) => definition.examples?.business)?.examples?.business ??
+    entry.definitions.find((definition) => definition.examples?.casual)?.examples?.casual
   );
 }

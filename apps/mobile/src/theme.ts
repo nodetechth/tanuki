@@ -15,10 +15,15 @@ export const colors = {
 
 export const spacing = {
   pageX: 18,
-  bottomInset: 112,
+  bottomInset: 180,
 };
 
 export const radii = {
   card: 18,
   pill: 999,
+};
+
+export const fonts = {
+  en: "Inter",
+  ja: "IBMPlexSansJP",
 };

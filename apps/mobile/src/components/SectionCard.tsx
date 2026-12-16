@@ -6,14 +6,17 @@ import { colors } from "../theme";
 type SectionCardProps = {
   children: ReactNode;
   eyebrow?: string;
+  right?: ReactNode;
   title: string;
 };
 
-export function SectionCard({ children, eyebrow, title }: SectionCardProps) {
+export function SectionCard({ children, right, title }: SectionCardProps) {
   return (
     <View style={styles.card}>
-      {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-      <Text style={styles.title}>{title}</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>{title}</Text>
+        {right ? <View style={styles.headerRight}>{right}</View> : null}
+      </View>
       <View style={styles.body}>{children}</View>
     </View>
   );
@@ -28,18 +31,23 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: 20,
     borderWidth: 1,
+    marginBottom: 14,
     padding: 18,
   },
-  eyebrow: {
-    color: colors.blue,
-    fontSize: 12,
-    fontWeight: "900",
-    marginBottom: 6,
+  header: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "space-between",
+  },
+  headerRight: {
+    flexShrink: 0,
   },
   title: {
     color: colors.text,
+    flex: 1,
     fontSize: 22,
-    fontWeight: "900",
+    fontWeight: "400",
     lineHeight: 29,
   },
 });

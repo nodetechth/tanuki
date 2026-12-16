@@ -1,11 +1,10 @@
 {
   "version": 1,
   "batchId": "2026-05-listening-seed-001",
-  "notes": "contentType=shadowing は30秒前後、contentType=listening は2-3分前後を目安に作成する。",
+  "notes": "contentType=shadowing は20秒前後、contentType=listening は2-3分前後を目安に作成する。",
   "ttsDefaults": {
-    "provider": "openai",
-    "model": "gpt-4o-mini-tts",
-    "voice": "coral",
+    "provider": "elevenlabs",
+    "model": "eleven_multilingual_v2",
     "responseFormat": "mp3",
     "speed": 1,
     "instructions": "Speak clearly in natural American English for an English-learning exercise. Keep a calm, friendly, professional tone. Use natural sentence stress and short pauses between paragraphs."
@@ -20,22 +19,116 @@
       "publishedAt": "2026-05-05",
       "title": "A Short Project Update",
       "description": "進捗、課題、次の一手を短く共有する練習。",
-      "targetDurationSeconds": 30,
-      "wordCount": 52,
-      "wpm": 104,
+      "imageUrl": null,
+      "imageAlt": null,
+      "targetDurationSeconds": 20,
+      "wordCount": 42,
+      "wpm": 126,
       "audioUrl": null,
+      "shadowingFocus": [
+        {
+          "type": "weak_form",
+          "title": "to の弱形",
+          "targetText": "to share",
+          "actualSound": "トゥー シェアではなく、タシェアに近い",
+          "description": "to は文の中で弱く短く読まれ、次の動詞につながります。"
+        },
+        {
+          "type": "linking",
+          "title": "replied this の連結",
+          "targetText": "replied this",
+          "actualSound": "リプライド ディスではなく、リプライディスに近い",
+          "description": "語末の d と次の th が近くなり、単語の境目がなめらかになります。"
+        },
+        {
+          "type": "rhythm",
+          "title": "強く読む語のリズム",
+          "targetText": "choose the strongest example",
+          "actualSound": "choose / strongest / example を中心に強く読む",
+          "description": "意味を持つ語を強く、the などの機能語を軽く読むと自然なリズムになります。"
+        }
+      ],
       "tts": {
         "status": "pending",
         "voice": "coral",
-        "instructions": "Speak clearly for a shadowing exercise. Keep the rhythm steady and leave a brief pause after each sentence."
+        "instructions": "Speak clearly for a shadowing exercise. Keep the rhythm steady and leave a brief pause after each sentence.",
+        "provider": "elevenlabs",
+        "model": "eleven_multilingual_v2",
+        "voices": {
+          "us": {
+            "voiceId": "ELEVENLABS_US_VOICE_ID",
+            "label": "American English"
+          },
+          "uk": {
+            "voiceId": "ELEVENLABS_UK_VOICE_ID",
+            "label": "British English"
+          }
+        }
       },
       "paragraphs": [
         {
-          "en": "Here is a short update on the project. The design review is finished, and we agreed on the main layout. We still need final copy for the pricing page, so I will ask marketing for it today. If we receive it tomorrow morning, we can test the new flow in the afternoon.",
-          "ja": "プロジェクトの短い進捗共有です。デザインレビューは完了し、主要なレイアウトに合意しました。料金ページの最終文言がまだ必要なので、今日マーケティングに依頼します。明日の朝に受け取れれば、午後に新しい導線をテストできます。"
+          "en": "Before we start the call, I want to share one small update. The customer replied this morning and confirmed the new schedule. Our next step is to review the draft together, choose the strongest example, and send the final version by Friday.",
+          "ja": "通話を始める前に、小さな進捗を一つ共有します。顧客は今朝返信し、新しいスケジュールを確認しました。次のステップは、下書きを一緒に確認し、最も強い例を選び、金曜日までに最終版を送ることです。",
+          "sentences": [
+            {
+              "id": "p1-s1",
+              "en": "Before we start the call, I want to share one small update.",
+              "ja": "通話を始める前に、小さな進捗を一つ共有します。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": {
+                  "start": null,
+                  "end": null
+                },
+                "uk": {
+                  "start": null,
+                  "end": null
+                }
+              }
+            },
+            {
+              "id": "p1-s2",
+              "en": "The customer replied this morning and confirmed the new schedule.",
+              "ja": "顧客は今朝返信し、新しいスケジュールを確認しました。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": {
+                  "start": null,
+                  "end": null
+                },
+                "uk": {
+                  "start": null,
+                  "end": null
+                }
+              }
+            },
+            {
+              "id": "p1-s3",
+              "en": "Our next step is to review the draft together, choose the strongest example, and send the final version by Friday.",
+              "ja": "次のステップは、下書きを一緒に確認し、最も強い例を選び、金曜日までに最終版を送ることです。",
+              "start": null,
+              "end": null,
+              "timings": {
+                "us": {
+                  "start": null,
+                  "end": null
+                },
+                "uk": {
+                  "start": null,
+                  "end": null
+                }
+              }
+            }
+          ]
         }
       ],
-      "status": "draft"
+      "status": "draft",
+      "audioSources": {
+        "us": null,
+        "uk": null
+      }
     },
     {
       "id": "listening-sample-library-spaces",
@@ -46,6 +139,8 @@
       "publishedAt": "2026-05-05",
       "title": "Why Public Spaces Matter",
       "description": "公共スペースが地域の学びとつながりを支える理由。",
+      "imageUrl": null,
+      "imageAlt": null,
       "targetDurationSeconds": 130,
       "wordCount": 286,
       "audioUrl": null,

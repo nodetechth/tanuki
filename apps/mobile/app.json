@@ -16,7 +16,8 @@
       "bundleIdentifier": "jp.nodetech.tanuki",
       "supportsTablet": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "Tanukiで録音練習を行うためにマイクを使用します。"
       }
     },
     "android": {
@@ -36,6 +37,22 @@
       "eas": {
         "projectId": "05f4e133-eabe-4502-9de8-7d34e5c83dfb"
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Tanukiで録音練習を行うためにマイクを使用します。"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "問い合わせにスクリーンショットを添付するために写真を選択します。"
+        }
+      ],
+      "expo-iap",
+      "expo-notifications"
+    ]
   }
 }

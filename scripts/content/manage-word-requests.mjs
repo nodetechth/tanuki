@@ -23,12 +23,117 @@ async function main() {
   }
 
   const supabase = createSupabaseClient();
+  if (options["ai-check"] === "true") {
+    await aiCheckRequests({ supabase, options });
+    return;
+  }
   if (options["mark-added"] === "true" || options["mark-dismissed"] === "true") {
     await updateRequests({ supabase, options });
     return;
   }
 
   await listRequests({ supabase, options });
+}
+
+async function aiCheckRequests({ supabase, options }) {
+  const status = statusOption(options.status ?? "pending");
+  const limit = positiveInteger(options.limit, 100);
+  const format = options.format ?? "json";
+  const outputPath = options.output ? path.resolve(PROJECT_ROOT, options.output) : null;
+  const requests = await fetchRequests({ supabase, status, limit: Math.max(limit * 10, limit) });
+  const aggregated = aggregateRequests(requests).slice(0, limit);
+
+  if (!aggregated.length) {
+    const emptyPayload = format === "csv" ? toCsv([]) : "[]\n";
+    await writeOrPrint(outputPath, emptyPayload, "AI check");
+    return;
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is required for --ai-check. This command is optional and only costs when you run it.");
+  }
+
+  const OpenAI = (await import("openai")).default;
+  const openai = new OpenAI({ apiKey });
+  const model = options.model ?? process.env.WORD_REQUESTS_AI_MODEL ?? process.env.OPENAI_MODEL ?? "gpt-5.4-mini";
+  const response = await openai.responses.create({
+    model,
+    input: [
+      {
+        role: "system",
+        content: [
+          "You review English word search requests for an English learning app.",
+          "Return JSON only. Do not generate dictionary entries.",
+          "Prefer conservative review: approve common English headwords, reject typos/non-English/proper nouns/slurs, and mark ambiguous items as review.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          task: "Classify missing word requests before the admin decides what to add to the dictionary.",
+          allowedDecisions: ["approve", "review", "reject"],
+          outputSchema: {
+            results: [
+              {
+                query: "string",
+                decision: "approve | review | reject",
+                suggestedHeadword: "string",
+                category: "common_word | inflected_form | phrase | proper_noun | typo_or_nonword | inappropriate | other",
+                reasonJa: "string",
+              },
+            ],
+          },
+          requests: aggregated.map((item) => ({
+            query: item.query,
+            count: item.count,
+            userCount: item.userCount,
+            firstRequestedAt: item.firstRequestedAt,
+            lastRequestedAt: item.lastRequestedAt,
+          })),
+        }),
+      },
+    ],
+  });
+  const aiPayload = parseAiCheckResponse(response.output_text);
+  const byQuery = new Map((aiPayload.results ?? []).map((item) => [String(item.query), item]));
+  const checked = aggregated.map((item) => {
+    const ai = byQuery.get(item.query) ?? {};
+    return {
+      query: item.query,
+      status: item.status,
+      count: item.count,
+      userCount: item.userCount,
+      decision: normalizeDecision(ai.decision),
+      suggestedHeadword: String(ai.suggestedHeadword ?? item.query),
+      category: String(ai.category ?? "other"),
+      reasonJa: String(ai.reasonJa ?? "AIチェック結果を取得できませんでした。"),
+      firstRequestedAt: item.firstRequestedAt,
+      lastRequestedAt: item.lastRequestedAt,
+      requestIds: item.requestIds,
+    };
+  });
+
+  const payload =
+    format === "csv"
+      ? toCsv(
+          checked.map((item) => ({
+            query: item.query,
+            status: item.status,
+            count: item.count,
+            userCount: item.userCount,
+            decision: item.decision,
+            suggestedHeadword: item.suggestedHeadword,
+            category: item.category,
+            reasonJa: item.reasonJa,
+            firstRequestedAt: item.firstRequestedAt,
+            lastRequestedAt: item.lastRequestedAt,
+            requestIds: item.requestIds.join(" "),
+          })),
+        )
+      : `${JSON.stringify({ model, checked }, null, 2)}\n`;
+
+  await writeOrPrint(outputPath, payload, "AI check");
 }
 
 async function listRequests({ supabase, options }) {
@@ -54,9 +159,7 @@ async function listRequests({ supabase, options }) {
         );
 
   if (outputPath) {
-    await fs.mkdir(path.dirname(outputPath), { recursive: true });
-    await fs.writeFile(outputPath, payload);
-    console.log(`Wrote ${aggregated.length} word request rows to ${outputPath}`);
+    await writeOrPrint(outputPath, payload, "word request");
   } else {
     process.stdout.write(payload);
   }
@@ -233,6 +336,36 @@ function csvCell(value) {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
+async function writeOrPrint(outputPath, payload, label) {
+  if (!outputPath) {
+    process.stdout.write(payload);
+    return;
+  }
+  await fs.mkdir(path.dirname(outputPath), { recursive: true });
+  await fs.writeFile(outputPath, payload);
+  console.log(`Wrote ${label} rows to ${outputPath}`);
+}
+
+function parseAiCheckResponse(text) {
+  const trimmed = String(text ?? "").trim();
+  const match = trimmed.match(/\{[\s\S]*\}/);
+  if (!match) {
+    throw new Error("AI check response did not contain JSON.");
+  }
+  const parsed = JSON.parse(match[0]);
+  if (!Array.isArray(parsed.results)) {
+    throw new Error("AI check response did not contain results[].");
+  }
+  return parsed;
+}
+
+function normalizeDecision(value) {
+  if (value === "approve" || value === "review" || value === "reject") {
+    return value;
+  }
+  return "review";
+}
+
 function createSupabaseClient() {
   const supabaseUrl = requiredEnv("NEXT_PUBLIC_SUPABASE_URL");
   const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
@@ -292,6 +425,7 @@ function printUsage() {
 Usage:
   npm run db:word-requests -- --status pending --format csv --output exports/word-requests.csv
   npm run db:word-requests -- --status all --format json
+  npm run db:word-requests -- --ai-check --status pending --limit 50 --output exports/word-requests-ai-check.json
   npm run db:word-requests -- --mark-added --words available,postpone
   npm run db:word-requests -- --mark-added --words-file exports/added-words.txt --dry-run false
   npm run db:word-requests -- --mark-dismissed --ids <id1>,<id2> --dry-run false
@@ -301,6 +435,8 @@ Options:
   --format csv|json
   --output <path>
   --limit <number>
+  --ai-check
+  --model <openai-model>
   --mark-added
   --mark-dismissed
   --words word1,word2

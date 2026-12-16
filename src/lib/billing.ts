@@ -2,8 +2,19 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 export type BillingRow = {
   userId: string;
+  subscriptionProvider: string;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  appleOriginalTransactionId: string | null;
+  appleTransactionId: string | null;
+  appleProductId: string | null;
+  appleEnvironment: string | null;
+  appleLastSyncedAt: string | null;
+  googlePurchaseToken: string | null;
+  googleOrderId: string | null;
+  googleProductId: string | null;
+  googleBasePlanId: string | null;
+  googleLastSyncedAt: string | null;
   subscriptionStatus: string;
   trialEndsAt: string | null;
   currentPeriodEndsAt: string | null;
@@ -28,10 +39,23 @@ const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
 function fromBillingRow(row: Record<string, unknown>): BillingRow {
   return {
     userId: String(row.user_id),
+    subscriptionProvider: String(row.subscription_provider ?? "none"),
     stripeCustomerId: row.stripe_customer_id ? String(row.stripe_customer_id) : null,
     stripeSubscriptionId: row.stripe_subscription_id
       ? String(row.stripe_subscription_id)
       : null,
+    appleOriginalTransactionId: row.apple_original_transaction_id
+      ? String(row.apple_original_transaction_id)
+      : null,
+    appleTransactionId: row.apple_transaction_id ? String(row.apple_transaction_id) : null,
+    appleProductId: row.apple_product_id ? String(row.apple_product_id) : null,
+    appleEnvironment: row.apple_environment ? String(row.apple_environment) : null,
+    appleLastSyncedAt: row.apple_last_synced_at ? String(row.apple_last_synced_at) : null,
+    googlePurchaseToken: row.google_purchase_token ? String(row.google_purchase_token) : null,
+    googleOrderId: row.google_order_id ? String(row.google_order_id) : null,
+    googleProductId: row.google_product_id ? String(row.google_product_id) : null,
+    googleBasePlanId: row.google_base_plan_id ? String(row.google_base_plan_id) : null,
+    googleLastSyncedAt: row.google_last_synced_at ? String(row.google_last_synced_at) : null,
     subscriptionStatus: String(row.subscription_status ?? "none"),
     trialEndsAt: row.trial_ends_at ? String(row.trial_ends_at) : null,
     currentPeriodEndsAt: row.current_period_ends_at
@@ -45,8 +69,19 @@ function fromBillingRow(row: Record<string, unknown>): BillingRow {
 function fallbackBillingRow(userId: string): BillingRow {
   return {
     userId,
+    subscriptionProvider: "none",
     stripeCustomerId: null,
     stripeSubscriptionId: null,
+    appleOriginalTransactionId: null,
+    appleTransactionId: null,
+    appleProductId: null,
+    appleEnvironment: null,
+    appleLastSyncedAt: null,
+    googlePurchaseToken: null,
+    googleOrderId: null,
+    googleProductId: null,
+    googleBasePlanId: null,
+    googleLastSyncedAt: null,
     subscriptionStatus: "none",
     trialEndsAt: null,
     currentPeriodEndsAt: null,
@@ -212,6 +247,7 @@ export async function updateBillingCustomer(userId: string, stripeCustomerId: st
   const { error } = await supabase.from("user_billing").upsert({
     user_id: userId,
     stripe_customer_id: stripeCustomerId,
+    subscription_provider: "stripe",
     updated_at: new Date().toISOString(),
   });
 
@@ -253,12 +289,83 @@ export async function updateBillingFromSubscription(input: {
 
   const { error } = await supabase.from("user_billing").upsert({
     user_id: input.userId,
+    subscription_provider: "stripe",
     stripe_customer_id: input.stripeCustomerId,
     stripe_subscription_id: input.stripeSubscriptionId,
     subscription_status: input.subscriptionStatus,
     trial_ends_at: input.trialEndsAt,
     current_period_ends_at: input.currentPeriodEndsAt,
     cancel_at_period_end: input.cancelAtPeriodEnd,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function updateBillingFromApplePurchase(input: {
+  userId: string;
+  appleOriginalTransactionId: string;
+  appleTransactionId: string;
+  appleProductId: string;
+  appleEnvironment: string | null;
+  applePurchaseToken: string | null;
+  subscriptionStatus: string;
+  currentPeriodEndsAt: string | null;
+}) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return;
+  }
+
+  const { error } = await supabase.from("user_billing").upsert({
+    user_id: input.userId,
+    subscription_provider: "apple",
+    apple_original_transaction_id: input.appleOriginalTransactionId,
+    apple_transaction_id: input.appleTransactionId,
+    apple_product_id: input.appleProductId,
+    apple_environment: input.appleEnvironment,
+    apple_purchase_token: input.applePurchaseToken,
+    apple_last_synced_at: new Date().toISOString(),
+    subscription_status: input.subscriptionStatus,
+    trial_ends_at: null,
+    current_period_ends_at: input.currentPeriodEndsAt,
+    cancel_at_period_end: false,
+    updated_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function updateBillingFromGooglePurchase(input: {
+  userId: string;
+  googlePurchaseToken: string;
+  googleOrderId: string | null;
+  googleProductId: string;
+  googleBasePlanId: string | null;
+  subscriptionStatus: string;
+  currentPeriodEndsAt: string | null;
+}) {
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return;
+  }
+
+  const { error } = await supabase.from("user_billing").upsert({
+    user_id: input.userId,
+    subscription_provider: "google",
+    google_purchase_token: input.googlePurchaseToken,
+    google_order_id: input.googleOrderId,
+    google_product_id: input.googleProductId,
+    google_base_plan_id: input.googleBasePlanId,
+    google_last_synced_at: new Date().toISOString(),
+    subscription_status: input.subscriptionStatus,
+    trial_ends_at: null,
+    current_period_ends_at: input.currentPeriodEndsAt,
+    cancel_at_period_end: false,
     updated_at: new Date().toISOString(),
   });
 

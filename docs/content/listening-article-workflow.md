@@ -24,8 +24,8 @@
 2. 生成されたJSONを記事バッチJSONとして保存する
 3. JSONの形式と記事量を確認する
 4. ローカル画面で見え方を確認する
-5. Shadowing教材は `gpt-4o-mini-tts` で音声を生成する
-6. Listening教材はElevenLabsでUS/UK音声とタイムスタンプを生成する
+5. Unsplash候補から記事画像URLを自動選定する
+6. Shadowing教材とListening教材はElevenLabsでUS/UK音声と文タイムスタンプを生成する
 7. 音声を聞いて確認する
 8. 問題なければ音声をR2などへアップロードする
 9. JSONの `audioUrl` / `audioSources` を更新する
@@ -40,8 +40,9 @@ R2への音声アップロードだけは、現時点では別作業です。
 | --- | --- |
 | `templates/listening-articles.prompt.template.md` | 記事をまとめて作成するためのプロンプト |
 | `templates/listening-articles.batch.template.json` | 記事JSONのテンプレート |
-| `scripts/content/generate-article-audio.mjs` | 記事JSONから音声を生成するスクリプト |
-| `scripts/content/generate-elevenlabs-listening-audio.mjs` | Listening教材用にElevenLabsのUS/UK音声と文タイムスタンプを生成するスクリプト |
+| `scripts/content/generate-article-audio.mjs` | OpenAI TTS用の旧スクリプト。文タイムスタンプが必要な教材では使わない |
+| `scripts/content/select-article-images.mjs` | Unsplash候補から記事に近い画像をmini系AIモデルで選び、`imageUrl` / `imageAlt` をJSONへ追記するスクリプト |
+| `scripts/content/generate-elevenlabs-listening-audio.mjs` | Shadowing/Listening教材用にElevenLabsのUS/UK音声と文タイムスタンプを生成するスクリプト |
 | `scripts/content/upsert-listening-articles.mjs` | 記事JSONをSupabaseの `listening_articles` へまとめて投入するスクリプト |
 | `scripts/content/check-audio-delivery.mjs` | R2配信URLのCORS/Range/Content-Typeを確認するスクリプト |
 | `docs/content/listening-article-workflow.md` | この手順書 |
@@ -59,6 +60,8 @@ OpenAIとElevenLabsのAPIキーが `.env.local` に入っている必要があ�
 
 ```bash
 OPENAI_API_KEY=...
+UNSPLASH_ACCESS_KEY=...
+ARTICLE_IMAGE_SELECTION_MODEL=gpt-4.1-mini
 ELEVENLABS_API_KEY=...
 ELEVENLABS_US_VOICE_ID=...
 ELEVENLABS_UK_VOICE_ID=...
@@ -79,6 +82,9 @@ SUPABASE_SERVICE_ROLE_KEY=...
 APIキーを `templates/`、`docs/`、`scripts/` のファイルへ直接書かないでください。
 
 `ELEVENLABS_US_VOICE_ID` はアメリカ英語の声、`ELEVENLABS_UK_VOICE_ID` はイギリス英語の声です。記事JSON内の `tts.voices.us.voiceId` / `tts.voices.uk.voiceId` に実際のVoice IDが入っている場合は、そちらが優先されます。
+
+`UNSPLASH_ACCESS_KEY` は記事画像の候補検索に使います。
+`ARTICLE_IMAGE_SELECTION_MODEL` は、候補画像の中から記事に合う1枚を選ぶAIモデルです。通常は安いmini系モデルのままで大丈夫です。
 
 ## Step 1. 記事をまとめて作成する
 
@@ -158,7 +164,14 @@ JSONが正しくても、記事内容の確認は必要です。
 特に見るところ:
 
 - `contentType=shadowing` が長すぎないか
+- Shadowing教材が20秒前後、35-55語程度に収まっているか
+- Shadowing教材に `shadowingFocus` が2-4個入っているか
+- `shadowingFocus[].targetText` が本文中に実際に出てくる英語か
+- 複数教材全体で、リンキング・消失・弱形・フラップT・同化・リズムなどに偏りがないか
+- 既存教材とタイトルや本文が似すぎていないか
+- カテゴリ、レベル、音声変化が同じものに寄りすぎていないか
 - `contentType=listening` が短すぎないか
+- 記事画像を使う場合は `imageUrl` / `imageAlt` が入っているか。未選定なら `null` で問題ありません
 - `wordCount` が実際の英文量と大きくズレていないか
 - Shadowing教材の `wpm` が学習用途として妥当か
 - Listening教材に `wpm` が入っていないか
@@ -181,7 +194,39 @@ DBへ入れる前に、ローカルで見え方を確認するのが安全です
 現時点では、JSONをそのままローカル画面へ差し込む専用スクリプトは未作成です。
 次の作業として、JSONから `src/lib/listening-articles.ts` またはDB seedへ変換するスクリプトを作ると運用が楽になります。
 
-## Step 6. TTS生成前にドライランする
+## Step 6. 記事画像を選定する
+
+記事JSONを保存したら、Unsplash候補から画像を選定します。
+画像生成ではなく、無料画像サービスの候補から1枚を選び、`imageUrl` と `imageAlt` を記事JSONへ追記します。
+
+管理画面では「画像を選定」ボタンを押せば実行できます。
+ターミナルで実行する場合は以下です。
+
+```bash
+npm run content:select-images -- --input templates/listening-articles.batch.template.json
+```
+
+別名のJSONを使う場合:
+
+```bash
+npm run content:select-images -- --input templates/listening-articles.2026-05-batch-001.json
+```
+
+特定の記事だけ画像を選び直したい場合:
+
+```bash
+npm run content:select-images -- --input templates/listening-articles.batch.template.json --only article-id
+```
+
+この処理で使うもの:
+
+- Unsplash API: 記事に近い画像候補を探す
+- OpenAI mini系モデル: 候補の中から記事に合う1枚を選ぶ
+
+20記事まとめて実行しても、画像生成はしないため、AIコストはかなり小さく収まる想定です。
+すでに `imageUrl` が入っている記事はスキップします。
+
+## Step 7. TTS生成前にドライランする
 
 いきなり音声生成するとAPIコストがかかるので、まず `--dry-run` で確認します。
 
@@ -212,7 +257,7 @@ DRYRUN  shadowing-sample-short-update -> shadowing/shadowing-sample-short-update
 
 この例では、記事の `wpm=135` に対して、TTSの `speed=0.9` が使われます。
 
-## Step 7. WPMとTTS速度の考え方
+## Step 8. WPMとTTS速度の考え方
 
 Shadowing記事JSONには `wpm` があります。
 これは「この記事を何WPMくらいで読ませたいか」という目標値です。
@@ -268,7 +313,7 @@ npm run tts:articles -- --input templates/listening-articles.batch.template.json
 
 通常は `tts.speed` は入れなくてよいです。
 
-## Step 8. 音声を生成する
+## Step 9. 音声を生成する
 
 ドライランで問題なければ、音声を生成します。
 
@@ -296,9 +341,9 @@ npm run tts:articles -- --input templates/listening-articles.batch.template.json
 
 注意: `npm run tts:articles` はOpenAI TTS用です。`contentType=shadowing` の音声生成に使います。`contentType=listening` で `tts.provider=elevenlabs` の記事はスキップされます。リスニング教材は次のStepでElevenLabsを使って作ります。
 
-## Step 8-2. Listening音声をElevenLabsで生成する
+## Step 9-2. Shadowing/Listening音声をElevenLabsで生成する
 
-Listening教材は、1記事につき以下の2つを作ります。
+Shadowing教材とListening教材は、1記事につき以下の2つを作ります。
 
 - アメリカ英語音声: `us`
 - イギリス英語音声: `uk`
@@ -308,13 +353,13 @@ Listening教材は、1記事につき以下の2つを作ります。
 まずは必ずドライランで確認します。ドライランは音声を作らないので、クレジットを消費しません。
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --dry-run true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --dry-run true
 ```
 
 別名のJSONを使う場合:
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.2026-05-batch-001.json --dry-run true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.2026-05-batch-001.json --dry-run true
 ```
 
 ドライランで確認すること:
@@ -327,23 +372,23 @@ npm run tts:listening:elevenlabs -- --input templates/listening-articles.2026-05
 問題なければ、実際に音声を生成します。
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json
 ```
 
 特定の記事だけ生成したい場合:
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --only listening-sample-library-spaces
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --only shadowing-sample-short-update
 ```
 
 アメリカ英語だけ、またはイギリス英語だけ作り直したい場合:
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --only listening-sample-library-spaces --accents us --force true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --only listening-sample-library-spaces --accents us --force true
 ```
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --only listening-sample-library-spaces --accents uk --force true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --only listening-sample-library-spaces --accents uk --force true
 ```
 
 生成後は以下のフォルダに音声が出ます。
@@ -355,10 +400,10 @@ scripts/content/audio-output/<batchId>-<timestamp>/
 中身の例:
 
 ```text
-listening/listening-sample-library-spaces/listening-sample-library-spaces-us-eleven_multilingual_v2.mp3
-listening/listening-sample-library-spaces/listening-sample-library-spaces-uk-eleven_multilingual_v2.mp3
-alignments/listening-sample-library-spaces/us.json
-alignments/listening-sample-library-spaces/uk.json
+shadowing/shadowing-sample-short-update/shadowing-sample-short-update-us-eleven_multilingual_v2.mp3
+shadowing/shadowing-sample-short-update/shadowing-sample-short-update-uk-eleven_multilingual_v2.mp3
+alignments/shadowing-sample-short-update/us.json
+alignments/shadowing-sample-short-update/uk.json
 updated-listening-articles.json
 manifest.json
 ```
@@ -377,7 +422,7 @@ manifest.json
 入力ファイル自体を直接更新したい場合だけ、以下を使います。
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --update-input true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --update-input true
 ```
 
 ただし、最初は `--update-input true` は使わず、`updated-listening-articles.json` を見てから手動で採用する方が安全です。
@@ -385,7 +430,7 @@ npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.t
 R2などにアップロードしたURLが決まっている場合は、`--url-prefix` を指定すると `audioSources.us/uk` にURLを入れたJSONも作れます。
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --url-prefix https://cdn.example.com/audio
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --url-prefix https://cdn.example.com/audio
 ```
 
 この場合、以下のようなURLが `audioSources` に入ります。
@@ -405,7 +450,7 @@ R2の置き場所、URLルール、CORS、Rangeリクエスト確認は以下に
 docs/content/r2-audio-delivery.md
 ```
 
-## Step 9. 生成された音声を確認する
+## Step 10. 生成された音声を確認する
 
 音声は以下に出力されます。
 
@@ -446,7 +491,7 @@ Listening教材の追加確認ポイント:
 - 文末で次の文に少しかかる程度なら許容。文の途中から始まる場合は再生成またはタイムスタンプ調整が必要
 - 速度が速すぎる/遅すぎる場合は、ElevenLabs側のvoice settingsを見直す
 
-## Step 10. 音声に問題があった場合
+## Step 11. 音声に問題があった場合
 
 読み間違いがある場合:
 
@@ -476,27 +521,21 @@ npm run tts:articles -- --input templates/listening-articles.batch.template.json
 Listening教材のUS/UK音声を作り直す場合:
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --only article-id --force true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --only article-id --force true
 ```
 
 片方だけ作り直す場合:
 
 ```bash
-npm run tts:listening:elevenlabs -- --input templates/listening-articles.batch.template.json --only article-id --accents uk --force true
+npm run tts:articles:elevenlabs -- --input templates/listening-articles.batch.template.json --only article-id --accents uk --force true
 ```
 
-## Step 11. audioUrl / audioSourcesを更新する
+## Step 12. audioUrl / audioSourcesを更新する
 
 音声確認後、音声ファイルをR2などへアップロードします。
 R2配信の詳細ルールは `docs/content/r2-audio-delivery.md` を参照してください。
 
-Shadowing教材はアップロード後に得られたURLを、記事JSONの `audioUrl` に入れます。
-
-```json
-"audioUrl": "https://audio.tanuki.nodetech.jp/content/shadowing/article-id/article-id-openai-gpt-4o-mini-tts-coral-135wpm.mp3"
-```
-
-Listening教材はElevenLabsでアメリカ英語/イギリス英語の2ファイルを作成し、`audioSources.us` と `audioSources.uk` に入れます。`audioUrl` は旧形式のフォールバックなので `null` のままで構いません。
+Shadowing教材もListening教材もElevenLabsでアメリカ英語/イギリス英語の2ファイルを作成し、`audioSources.us` と `audioSources.uk` に入れます。`audioUrl` は旧形式のフォールバックなので `null` のままで構いません。
 
 ```json
 "audioUrl": null,
@@ -512,7 +551,15 @@ Listening教材はElevenLabsでアメリカ英語/イギリス英語の2ファ�
 "audioUrl": null
 ```
 
-リスニング教材では、ElevenLabsで取得したalignmentから `paragraphs[].sentences[].timings.us/uk.start/end` も更新します。
+記事画像はStep 6で `imageUrl` / `imageAlt` に自動追記します。
+画像生成は不要です。アプリ側は `imageUrl` がある時だけ固定サイズで画像を表示し、未設定や読み込み失敗時は従来のアイコン表示に戻します。
+
+```json
+"imageUrl": "https://images.unsplash.com/...",
+"imageAlt": "A quiet public library reading room"
+```
+
+Shadowing/Listening教材では、ElevenLabsで取得したalignmentから `paragraphs[].sentences[].timings.us/uk.start/end` も更新します。
 
 R2へ配置後は、少なくとも1本のUS音声と1本のUK音声でCORS/Range確認をします。
 
@@ -578,8 +625,16 @@ npm run db:upsert-listening-articles -- --input scripts/content/audio-output/<�
 | `status` | `draft` / `reviewed` / `published` 以外はエラー |
 | `wordCount` | 本文から数えた語数と大きくズレていないか |
 | `wpm` | Shadowingでは想定範囲と `targetDurationSeconds` との整合。Listeningでは未設定であること |
+| `shadowingFocus` | Shadowingでは2-4個。`type` が許可カテゴリで、`targetText` が本文中に存在すること |
 | Listening `audioSources` | `us` / `uk` のキーがあるか |
 | Listening `sentences` | 各文に `id` / `en` / `ja` / `timings.us/uk` があるか |
+
+さらに管理画面の「JSONを確認」では、既存DBの記事とも比較します。
+
+- 品質NGとして止めるもの: タイトル重複、本文がほぼ同じ、必須項目不足、単語数の大きなズレ、Shadowing練習ポイント不足
+- 警告として出すもの: 少し似ている記事、カテゴリ/レベルの偏り、音声変化カテゴリの偏り、未カバーの音声変化
+
+警告は登録を止めません。ログを見て、教材として意図した偏りなら次へ進んで問題ありません。
 
 ### 12-1-1. 公開前の厳密チェック
 
@@ -700,6 +755,8 @@ JSONとDBの対応:
 | `levelLabel` | `level_label` |
 | `title` | `title` |
 | `description` | `description` |
+| `imageUrl` | `image_url` |
+| `imageAlt` | `image_alt` |
 | `paragraphs` | `body` |
 | `wordCount` | `word_count` |
 | `wpm` | `wpm`。Shadowingのみ。Listeningはnull |
@@ -746,20 +803,48 @@ Listening教材向けの `audio_sources JSONB` は、US/UK音声URLを持つた�
 | `publishedAt` | yes | `YYYY-MM-DD` |
 | `title` | yes | 英語タイトル |
 | `description` | yes | 日本語の短い説明 |
+| `imageUrl` | no | 記事画像URL。Unsplashなどで選んだURLを入れる。未選定なら `null` |
+| `imageAlt` | no | 画像内容の短い説明。`imageUrl` が `null` なら `null` |
 | `targetDurationSeconds` | yes | 制作目標。DBには直接保存しないが検証に使う |
 | `wordCount` | yes | 英文の概算語数 |
 | `wpm` | Shadowingのみyes | 想定読み上げ速度。Listening教材には入れない |
+| `shadowingFocus` | Shadowingのみyes | 1教材2-4個の練習ポイント。複数教材全体で音声変化を網羅するために使う |
 | `audioUrl` | no | 旧形式/フォールバック用TTS音声URL。未生成なら `null` |
 | `audioSources` | no | Listening教材のみ。`{ "us": "...", "uk": "..." }` でアメリカ英語/イギリス英語の音声URLを持つ |
 | `tts` | no | 記事単位で声・速度・指示を上書きする場合に指定 |
-| `paragraphs` | yes | Shadowingは `{ "en": "...", "ja": "..." }` の配列。Listeningは文単位再生用に `sentences` も持たせる |
+| `paragraphs` | yes | Shadowing/Listeningとも文単位再生用に `sentences` を持たせる |
 | `status` | yes | `draft`, `reviewed`, `published` |
 
-### Listening教材のparagraphs形式
+### Shadowing教材の練習ポイント
 
-リスニング教材はElevenLabsで音声を作成し、文をタップして該当箇所から再生できるようにします。記事作成時点で文単位の `sentences` を入れてください。
+`shadowingFocus` は、1つの記事で何を練習するかをアプリに表示するための項目です。1教材に全部を詰め込むのではなく、2-4個だけ入れます。
 
-有料ユーザー向けにアメリカ英語/イギリス英語を切り替えられるようにするため、Listening教材は2つの音声ファイルを持ちます。無料ユーザーにも同じ切り替えUIを表示しますが、変更時は有料機能の案内を出します。
+使える `type` は以下です。
+
+- `linking`: リンキング
+- `reduction`: 消失・脱落・短縮
+- `weak_form`: 弱形
+- `flap_t`: フラップT
+- `final_consonant`: 語末子音
+- `assimilation`: 同化
+- `contraction`: 短縮
+- `rhythm`: 強弱リズム
+- `intonation`: 抑揚
+- `chunking`: 意味のかたまり
+- `r_l`: r/l
+- `th`: th
+- `v_b`: v/b
+- `schwa`: 曖昧母音
+
+記事を追加する時は、管理画面の「音声変化の偏りチェック」で少ないものを優先します。ただし、英文が不自然になる場合は無理に入れません。
+
+「JSONを確認」では、音声変化の偏りだけでなく、似通いもチェックします。品質NGはそこで止まり、軽い偏りや似通いは `Quality warnings` としてログに出ます。
+
+### Shadowing/Listening教材のparagraphs形式
+
+Shadowing教材とListening教材はElevenLabsで音声を作成し、文をタップして該当箇所から再生できるようにします。記事作成時点で文単位の `sentences` を入れてください。
+
+アメリカ英語/イギリス英語を切り替えられるようにするため、Shadowing/Listening教材は2つの音声ファイルを持ちます。
 
 本番で音声URLを非公開にしたい場合は、フロントの表示制御だけでなく、API側で購読状態を確認して署名付きURLを返す設計にします。公開URLを直接埋め込む場合、UI上は制限できてもURL自体へのアクセスは完全には止められません。
 
@@ -804,15 +889,15 @@ Listening教材向けの `audio_sources JSONB` は、US/UK音声URLを持つた�
 }
 ```
 
-`timings.us.start/end` と `timings.uk.start/end` はElevenLabsのtimestamps/alignment取得後に秒数で埋めます。Shadowing教材は短くOpenAI TTSを使うため、`audioSources` と `sentences` は不要です。
+`timings.us.start/end` と `timings.uk.start/end` はElevenLabsのtimestamps/alignment取得後に秒数で埋めます。アプリ側ではタップで文再生、長押しで単語検索を行うため、Shadowing教材も `sentences` が必要です。
 
 ## ボリューム基準
 
 ### Shadowing
 
-- 目安: 30秒前後
-- 許容: 30-60秒
-- 語数: 60-120 words
+- 目安: 20秒前後
+- 許容: 18-25秒
+- 語数: 35-55 words
 - 段落: 基本1段落
 - 目的: 発音添削に出しやすい短い文章
 

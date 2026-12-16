@@ -32,12 +32,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
+  const articleIds = (data ?? []).map((row) => row.article_id).filter(Boolean);
+  const shadowingCounts = new Map<string, number>();
+  if (articleIds.length) {
+    const { data: submissions } = await supabase
+      .from("submissions")
+      .select("source_id")
+      .eq("user_id", userId)
+      .eq("source_type", "listening_article")
+      .eq("status", "completed")
+      .in("source_id", articleIds);
+    for (const submission of submissions ?? []) {
+      const sourceId = String(submission.source_id ?? "");
+      if (!sourceId) continue;
+      shadowingCounts.set(sourceId, (shadowingCounts.get(sourceId) ?? 0) + 1);
+    }
+  }
+
   return NextResponse.json({
     states: (data ?? []).map((row) => ({
       articleId: row.article_id,
       favorite: Boolean(row.is_favorite),
       readCompletedAt: row.read_completed_at ?? row.completed_at ?? null,
       shadowingCompletedAt: row.shadowing_completed_at ?? null,
+      shadowingCompletionCount: shadowingCounts.get(row.article_id) ?? 0,
       savedAt: row.saved_at ?? null,
       offlineSavedAt: row.offline_saved_at ?? null,
       preferredAccent: row.preferred_accent ?? null,

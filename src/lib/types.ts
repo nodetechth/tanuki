@@ -45,8 +45,24 @@ export type FeedbackResult = {
   accuracyScore: number;
   fluencyScore: number;
   completenessScore: number;
+  focusWords: Array<{
+    focusTypes?: string[];
+    pointIndex?: number;
+    reason: string;
+    tipIds?: string[];
+    word: string;
+  }>;
+  goodWords: Array<{
+    focusTypes?: string[];
+    pointIndex?: number;
+    reason: string;
+    tipIds?: string[];
+    word: string;
+  }>;
   goodPoints: string[];
   improvementPoints: Array<{
+    focusLabel?: string;
+    focusType?: string;
     word: string;
     message: string;
     previousReason: string;
