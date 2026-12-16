@@ -8,6 +8,7 @@ import foxTutorIcon from "../../assets/icons/tutor-fox.png";
 import tanukiTutorIcon from "../../assets/icons/tutor-tanuki.png";
 import { fetchArticleSubmissions, submitShadowingRecording, type MobileSubmission } from "../api/submissions";
 import { notifySubmissionChanged, subscribeSubmissionChanged } from "../events/submissionEvents";
+import { features } from "../features";
 import { errorMessageFromUnknown, userError } from "../lib/errorMessages";
 import { getPronunciationTipById } from "../lib/pronunciationTips";
 import { colors, fonts } from "../theme";
@@ -94,7 +95,7 @@ export function ArticleDetail({
     let cancelled = false;
 
     async function loadArticleSubmissions() {
-      if (!accessToken || article.contentType !== "shadowing") {
+      if (!features.shadowingFeedback || !accessToken || article.contentType !== "shadowing") {
         setArticleSubmissions([]);
         return;
       }
@@ -192,7 +193,7 @@ export function ArticleDetail({
           <ShadowingFocusPanel items={article.shadowingFocus} />
         ) : null}
 
-        {article.contentType === "shadowing" ? (
+        {article.contentType === "shadowing" && features.shadowingFeedback ? (
           <>
             {latestSubmission?.feedback ? (
               <FeedbackSummary onOpenPronunciationTip={setSelectedPronunciationTipId} submission={latestSubmission} />
@@ -216,9 +217,14 @@ export function ArticleDetail({
           </>
         ) : null}
 
-        {isListening ? (
+        {isListening && features.shadowingFeedback ? (
           <Text style={styles.listeningPracticeNote}>
             リスニング教材のため、添削は行われません。下のバーで録音して聞き直せます。
+          </Text>
+        ) : null}
+        {!isListening && !features.shadowingFeedback ? (
+          <Text style={styles.listeningPracticeNote}>
+            下のバーでお手本の音声に続けて録音し、録音再生で聞き比べてみましょう。
           </Text>
         ) : null}
       </AppScrollView>
@@ -312,6 +318,8 @@ function NativeArticlePracticeDock({
   seekRequest: SeekRequest | null;
 }) {
   const isShadowing = article.contentType === "shadowing";
+  // 添削が無効なときは、シャドーイングもリスニングと同じく完了チェックで記録する
+  const submitsForFeedback = isShadowing && features.shadowingFeedback;
   const [countdown, setCountdown] = useState<number | null>(null);
   const [recordedUri, setRecordedUri] = useState<string | null>(null);
   const [recordedDurationMillis, setRecordedDurationMillis] = useState(0);
@@ -538,15 +546,19 @@ function NativeArticlePracticeDock({
           <Text style={[styles.dockRecordButtonText, recorderState.isRecording && styles.stopButtonText]}>{recordLabel}</Text>
         </Pressable>
       </View>
-      {(!isShadowing || recordedUri) ? (
+      {(!submitsForFeedback || recordedUri) ? (
         <Pressable
           accessibilityRole="button"
           disabled={submitting}
-          onPress={isShadowing ? handleShadowingSubmitPress : () => onCompletedArticle({ ...article, isCompleted: true })}
-          style={[styles.dockCtaButton, submitting && styles.disabledButton, !isShadowing && article.isCompleted && styles.completedButton]}
+          onPress={submitsForFeedback ? handleShadowingSubmitPress : () => onCompletedArticle({ ...article, isCompleted: true })}
+          style={[styles.dockCtaButton, submitting && styles.disabledButton, !submitsForFeedback && article.isCompleted && styles.completedButton]}
         >
           <Text style={styles.dockCtaText}>
-            {isShadowing ? (submitting ? "添削中..." : "添削に出す") : article.isCompleted ? "完了済み" : "この記事を完了にチェックする"}
+            {submitsForFeedback
+              ? (submitting ? "添削中..." : "添削に出す")
+              : article.isCompleted
+                ? (isShadowing ? "完了済み（もう一度チェックする）" : "完了済み")
+                : "この記事を完了にチェックする"}
           </Text>
         </Pressable>
       ) : null}

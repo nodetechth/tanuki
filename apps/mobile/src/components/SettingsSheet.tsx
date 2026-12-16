@@ -1,10 +1,11 @@
 import * as Linking from "expo-linking";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { syncApplePurchase, syncGooglePurchase } from "../api/billing";
 import { createSupportRequest, type SupportRequestCategory } from "../api/supportRequests";
 import { appConfig } from "../config";
+import { features } from "../features";
 import type { AuthState } from "../hooks/useAuth";
 import type { useOnboarding } from "../hooks/useOnboarding";
 import {
@@ -60,6 +61,7 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
   const [subscriptionMessage, setSubscriptionMessage] = useState<string | null>(null);
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
   const [supportFormVisible, setSupportFormVisible] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [selectedStudyTime, setSelectedStudyTime] = useState(onboarding.profile?.preferredStudyTime ?? "21:00");
   const [studyReminderEnabled, setStudyReminderEnabled] = useState(
@@ -80,7 +82,7 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
   ]);
 
   const loadBilling = useCallback(async () => {
-    if (!accessToken) {
+    if (!features.subscriptions || !accessToken) {
       setBilling(null);
       return;
     }
@@ -410,6 +412,32 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
     });
   };
 
+  const deleteAccount = async () => {
+    setDeletingAccount(true);
+    const deleted = await auth.deleteAccount();
+    setDeletingAccount(false);
+    if (deleted) {
+      onClose();
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(
+      "アカウントを削除しますか？",
+      "保存した単語・フォルダ、学習の記録、設定がすべて削除され、元に戻せません。",
+      [
+        { style: "cancel", text: "キャンセル" },
+        {
+          onPress: () => {
+            void deleteAccount();
+          },
+          style: "destructive",
+          text: "削除する",
+        },
+      ],
+    );
+  };
+
   return (
     <>
       <Modal
@@ -496,6 +524,7 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
             {onboarding.error ? <Text style={styles.error}>{onboarding.error}</Text> : null}
           </View>
 
+          {features.subscriptions ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>サブスクリプション</Text>
             <Text style={styles.note}>{billingStatusText(billing)}</Text>
@@ -572,6 +601,7 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
             {subscriptionMessage ? <Text style={styles.message}>{subscriptionMessage}</Text> : null}
             {subscriptionError ? <Text style={styles.error}>{subscriptionError}</Text> : null}
           </View>
+          ) : null}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>ログイン</Text>
@@ -582,6 +612,14 @@ export function SettingsSheet({ auth, onboarding, onClose, visible }: SettingsSh
                 <Text style={styles.accountEmail}>{auth.user.email}</Text>
                 <Pressable accessibilityRole="button" onPress={auth.signOut} style={styles.secondaryButton}>
                   <Text style={styles.secondaryButtonText}>ログアウト</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={deletingAccount}
+                  onPress={confirmDeleteAccount}
+                  style={[styles.textButton, styles.deleteAccountButton, deletingAccount ? styles.disabledButton : null]}
+                >
+                  <Text style={styles.deleteAccountText}>{deletingAccount ? "削除中..." : "アカウントを削除"}</Text>
                 </Pressable>
               </>
             ) : (
@@ -872,12 +910,21 @@ const supportCategories: { id: SupportRequestCategory; label: string }[] = [
   { id: "bug", label: "不具合" },
   { id: "login", label: "ログイン" },
   { id: "billing", label: "課金" },
-  { id: "assessment", label: "シャドーイング添削" },
+  ...(features.shadowingFeedback ? [{ id: "assessment" as const, label: "シャドーイング添削" }] : []),
   { id: "word", label: "単語" },
   { id: "other", label: "その他" },
 ];
 
 const styles = StyleSheet.create({
+  deleteAccountButton: {
+    alignSelf: "center",
+    marginTop: 14,
+  },
+  deleteAccountText: {
+    color: "#b84c61",
+    fontSize: 13,
+    fontWeight: "500",
+  },
   accountEmail: {
     color: colors.text,
     fontSize: 16,

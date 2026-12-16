@@ -9,7 +9,7 @@ import type { TabId } from "../types";
 
 const tabs: Array<{ id: TabId; label: string }> = [
   { id: "home", label: "ホーム" },
-  { id: "shadowing", label: "添削" },
+  { id: "shadowing", label: "シャドーイング" },
   { id: "listening", label: "リスニング" },
   { id: "search", label: "検索" },
 ];

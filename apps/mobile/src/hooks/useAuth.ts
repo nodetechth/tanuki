@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { deleteMyAccount } from "../api/account";
 import { appConfig } from "../config";
 import { normalizeAuthError, userError } from "../lib/errorMessages";
 import { hasSupabaseConfig, supabase } from "../lib/supabase";
@@ -17,6 +18,7 @@ function authRedirectUrl(flow: "signup" | "recovery") {
 export type AuthState = {
   clearFeedback: () => void;
   configured: boolean;
+  deleteAccount: () => Promise<boolean>;
   error: string | null;
   loading: boolean;
   message: string | null;
@@ -332,11 +334,34 @@ export function useAuth(): AuthState {
     await supabase.auth.signOut();
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    const accessToken = session?.access_token;
+    if (!supabase || !accessToken) {
+      setError(userError("ログイン状態を確認できませんでした。もう一度ログインしてください。", "E-AUTH-001"));
+      return false;
+    }
+    setError(null);
+    setMessage(null);
+    try {
+      await deleteMyAccount(accessToken);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : userError("アカウントを削除できませんでした。", "E-ACCOUNT-001"));
+      return false;
+    }
+    setPasswordRecovery(false);
+    await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+    // サーバー側でユーザーは削除済みのため、端末内のセッションだけ破棄する
+    await supabase.auth.signOut({ scope: "local" });
+    setMessage("アカウントを削除しました。ご利用ありがとうございました。");
+    return true;
+  }, [session?.access_token]);
+
   const user = useMemo(() => session?.user ?? null, [session]);
 
   return {
     clearFeedback,
     configured: hasSupabaseConfig,
+    deleteAccount,
     error,
     loading,
     message,

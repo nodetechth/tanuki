@@ -90,12 +90,20 @@ export async function saveArticleFavorite(articleId: string, favorite: boolean, 
 }
 
 export async function saveArticleCompletion(articleId: string, accessToken?: string | null) {
+  await postArticleState({ articleId, readCompleted: true }, accessToken);
+}
+
+export async function saveShadowingCompletion(articleId: string, accessToken?: string | null) {
+  await postArticleState({ articleId, shadowingCompleted: true }, accessToken);
+}
+
+async function postArticleState(body: Record<string, unknown>, accessToken?: string | null) {
   if (!accessToken) {
     return;
   }
 
   await fetch(`${appConfig.appUrl}/api/listening/state`, {
-    body: JSON.stringify({ articleId, readCompleted: true }),
+    body: JSON.stringify(body),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",

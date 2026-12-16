@@ -96,7 +96,7 @@ export function useArticles(contentType: Article["contentType"], accessToken?: s
                   isCompleted: true,
                   readCompletedAt: article.contentType === "listening" ? (article.readCompletedAt ?? completedAt) : article.readCompletedAt,
                   shadowingCompletedAt:
-                    article.contentType === "shadowing" ? (article.shadowingCompletedAt ?? completedAt) : article.shadowingCompletedAt,
+                    article.contentType === "shadowing" ? completedAt : article.shadowingCompletedAt,
                   shadowingCompletionCount:
                     article.contentType === "shadowing"
                       ? Math.max(1, (article.shadowingCompletionCount ?? 0) + 1)

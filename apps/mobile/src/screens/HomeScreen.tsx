@@ -10,6 +10,7 @@ import { SettingsIcon } from "../components/SettingsIcon";
 import { useArticles } from "../hooks/useArticles";
 import type { AuthState } from "../hooks/useAuth";
 import { useSubmissionDashboard } from "../hooks/useSubmissionDashboard";
+import { features } from "../features";
 import { errorMessageFromUnknown } from "../lib/errorMessages";
 import { colors, fonts } from "../theme";
 import type { Article } from "../types";
@@ -31,7 +32,7 @@ export function HomeScreen({
   onStartWordReview,
   visible,
 }: HomeScreenProps) {
-  const dashboard = useSubmissionDashboard(auth.session?.access_token);
+  const dashboard = useSubmissionDashboard(features.shadowingFeedback ? auth.session?.access_token : null);
   const shadowingArticles = useArticles("shadowing", auth.session?.access_token);
   const listeningArticles = useArticles("listening", auth.session?.access_token);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
@@ -65,7 +66,13 @@ export function HomeScreen({
     [listeningArticles.articles],
   );
   const wordReviewCompleted = Boolean(auth.user && wordReviewSummary.totalWords > 0 && wordReviewSummary.totalDue === 0);
-  const shadowingCompletedToday = hasTodayShadowingSubmission(visibleSubmissions, shadowingArticles.articles);
+  const shadowingCompletedToday = features.shadowingFeedback
+    ? hasTodayShadowingSubmission(visibleSubmissions, shadowingArticles.articles)
+    : hasTodayShadowingCompletion(shadowingArticles.articles);
+  const practiceSummary = useMemo(
+    () => buildCompletionSummary([...shadowingArticles.articles, ...listeningArticles.articles]),
+    [listeningArticles.articles, shadowingArticles.articles],
+  );
   const listeningCompletedToday = hasTodayListeningCompletion(listeningArticles.articles);
 
   useEffect(() => {
@@ -230,16 +237,29 @@ export function HomeScreen({
       </View>
 
       <SectionCard title="今週の練習">
-        <View style={styles.stats}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>総添削回数</Text>
-            <Text style={styles.statValue}>{dashboard.summary.totalCount}回</Text>
+        {features.shadowingFeedback ? (
+          <View style={styles.stats}>
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>総添削回数</Text>
+              <Text style={styles.statValue}>{dashboard.summary.totalCount}回</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>今週</Text>
+              <Text style={styles.statValue}>{dashboard.summary.weekCount}回</Text>
+            </View>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>今週</Text>
-            <Text style={styles.statValue}>{dashboard.summary.weekCount}回</Text>
+        ) : (
+          <View style={styles.stats}>
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>完了した教材</Text>
+              <Text style={styles.statValue}>{practiceSummary.totalCount}本</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statLabel}>今週</Text>
+              <Text style={styles.statValue}>{practiceSummary.weekCount}本</Text>
+            </View>
           </View>
-        </View>
+        )}
         <Pressable accessibilityRole="button" onPress={onStartPractice} style={styles.primaryButton}>
           <Text style={styles.primaryButtonText}>新しく練習する</Text>
         </Pressable>
@@ -304,6 +324,8 @@ export function HomeScreen({
         )}
       </SectionCard>
 
+      {features.shadowingFeedback ? (
+      <>
       <SectionCard title="最近改善しているポイント">
         {!auth.user ? (
           <Text style={styles.authNotice}>ログインすると、添削履歴から伸びている音を表示します。</Text>
@@ -356,6 +378,8 @@ export function HomeScreen({
           </Text>
         )}
       </SectionCard>
+      </>
+      ) : null}
     </AppScrollView>
   );
 }
@@ -484,6 +508,40 @@ function hasTodayShadowingSubmission(submissions: MobileSubmission[], articles: 
       submission.status === "completed" &&
       isSameTokyoDate(submission.createdAt, today),
   );
+}
+
+function hasTodayShadowingCompletion(articles: Article[]) {
+  const today = dateKey(new Date());
+  return articles.some((article) => {
+    if (article.contentType !== "shadowing" || !article.shadowingCompletedAt) return false;
+    return isSameTokyoDate(article.shadowingCompletedAt, today);
+  });
+}
+
+// 添削なしのリリース用：完了チェックした教材数（記事ごとに最新の完了日時で今週分を数える）
+function buildCompletionSummary(articles: Article[]) {
+  const weekStart = startOfTokyoWeek(new Date());
+  let totalCount = 0;
+  let weekCount = 0;
+  for (const article of articles) {
+    const completedAt = article.contentType === "shadowing" ? article.shadowingCompletedAt : article.readCompletedAt;
+    if (!article.isCompleted && !completedAt) continue;
+    totalCount += 1;
+    const completedTime = completedAt ? new Date(completedAt).getTime() : Number.NaN;
+    if (Number.isFinite(completedTime) && completedTime >= weekStart.getTime()) {
+      weekCount += 1;
+    }
+  }
+  return { totalCount, weekCount };
+}
+
+// 日本時間の今週月曜 0:00
+function startOfTokyoWeek(now: Date) {
+  const [year, month, day] = dateKey(now).split("-").map(Number);
+  const tokyoMidnightUtc = Date.UTC(year, month - 1, day) - 9 * 60 * 60 * 1000;
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const daysSinceMonday = (weekday + 6) % 7;
+  return new Date(tokyoMidnightUtc - daysSinceMonday * 24 * 60 * 60 * 1000);
 }
 
 function hasTodayListeningCompletion(articles: Article[]) {

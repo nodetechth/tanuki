@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 const postSchema = z.object({
   articleId: z.string().min(1),
   readCompleted: z.boolean().optional(),
+  shadowingCompleted: z.boolean().optional(),
   favorite: z.boolean().optional(),
   saved: z.boolean().optional(),
   offlineSaved: z.boolean().optional(),
@@ -90,6 +91,10 @@ export async function POST(request: NextRequest) {
   if (parsed.data.readCompleted) {
     payload.read_completed_at = now;
     payload.completed_at = now;
+  }
+
+  if (parsed.data.shadowingCompleted) {
+    payload.shadowing_completed_at = now;
   }
 
   if (parsed.data.favorite !== undefined) {

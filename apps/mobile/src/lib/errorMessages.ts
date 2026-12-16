@@ -1,4 +1,5 @@
 export type AppErrorCode =
+  | "E-ACCOUNT-001"
   | "E-API-001"
   | "E-API-002"
   | "E-AUTH-001"

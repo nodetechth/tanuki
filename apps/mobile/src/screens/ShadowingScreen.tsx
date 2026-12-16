@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { saveArticleFavorite } from "../api/articles";
+import { saveArticleFavorite, saveShadowingCompletion } from "../api/articles";
 import { AppScrollView } from "../components/AppScrollView";
 import { ArticleDetail } from "../components/ArticleDetail";
 import { ArticleList } from "../components/ArticleList";
@@ -9,6 +9,7 @@ import { ArticleListStatus } from "../components/ArticleListStatus";
 import { ListHeader } from "../components/ListHeader";
 import { SortOptionsSheet, type SortOptionGroup } from "../components/SortOptionsSheet";
 import { categories } from "../data/mock";
+import { features } from "../features";
 import { useArticles } from "../hooks/useArticles";
 import type { Article } from "../types";
 
@@ -58,6 +59,10 @@ export function ShadowingScreen({ accessToken, openRequest, onOpenSettings, onOp
         onShadowingCompleted={(article) => {
           setSelectedArticle(article);
           setArticleCompleted(article.id);
+          if (!features.shadowingFeedback) {
+            // 添削がある場合は提出時にサーバー側で記録されるため、完了チェック時のみ保存する
+            void saveShadowingCompletion(article.id, accessToken);
+          }
         }}
       />
     );

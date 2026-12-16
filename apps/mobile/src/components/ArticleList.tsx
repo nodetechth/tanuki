@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } 
 
 import { colors, fonts } from "../theme";
 import type { Article } from "../types";
+import { features } from "../features";
 
 type ArticleListProps = {
   articles: Article[];
@@ -64,7 +65,7 @@ function CompletionLabel({ article }: { article: Article }) {
     return null;
   }
   const label =
-    article.contentType === "shadowing"
+    article.contentType === "shadowing" && features.shadowingFeedback
       ? `${Math.max(1, article.shadowingCompletionCount ?? 1)}回完了`
       : "完了";
   return <Text style={styles.completed}>{label}</Text>;
