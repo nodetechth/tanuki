@@ -26,6 +26,7 @@
     "db:validate-listening-articles": "node scripts/content/upsert-listening-articles.mjs --strict true",
     "db:upsert-listening-articles": "node scripts/content/upsert-listening-articles.mjs",
     "db:upsert-words": "node scripts/content/upsert-word-dictionary.mjs",
+    "words:build": "node scripts/tanuki-word-gen/build_dictionary.mjs",
     "db:check-word-examples": "node scripts/content/upsert-word-dictionary.mjs --check-db true",
     "db:word-requests": "node scripts/content/manage-word-requests.mjs",
     "db:admin-users": "node scripts/supabase/manage-admin-users.mjs",

@@ -15,6 +15,34 @@ Tanukiの単語検索で使う `words` を安全に投入するための手順�
 DBへ書き込むコマンドは `--dry-run false` を付けた時だけ実行されます。
 何も付けない場合はdry-runなので、DBは変更されません。
 
+## 単語データの生成（2026-12-17〜）
+
+単語データは `npm run words:build` で作ります。2段階で生成し、最後にAIを使わない機械チェックを行います。
+
+| 段階 | モデル | 作る内容 |
+| --- | --- | --- |
+| 1 | `gpt-6-luna`（OpenAI Batch） | カタカナ読み、IPA、意味（最大6個・よく使う順）、意味ごとの例文と場面タグ、類義語 |
+| 2 | `claude-sonnet-5-5`（Anthropic Message Batches） | `usage`（使い方・よく使う形・ニュアンス・よくある間違い）を書き、段階1の誤り（不自然な訳、意味と合わない例文、カタカナ表記の揺れ）を修正 |
+| 3 | 機械チェック（AI不使用） | 形式・欠け・カタカナ・IPA・例文の長さなどを確認。不合格の語だけ即時APIで1回作り直す |
+
+モデル選定の経緯: `gpt-4.1-mini` は2027-01-14に提供終了。OpenAI・Anthropic・Googleの9モデルを同じ10語で比較し、品質と費用のバランスから「luna＋Sonnet」に決定（比較スクリプト: `scripts/tanuki-word-gen/compare_models.mjs`、`refine_with_claude.mjs`）。費用の目安は1,000語あたり約7〜8ドル（Batch料金）。
+
+```bash
+# 記事から未登録の単語を抽出（登録済みの見出し語は除外）。新しい run フォルダができる
+npm run words:build -- extract --from-db true
+# 単語を直接指定する場合（未登録単語リクエストの追加など）
+npm run words:build -- extract --words postpone,receipt,available
+
+# 生成。Batchは数分〜最大24時間。止めても同じ --run で再実行すれば続きから再開する
+npm run words:build -- generate --run scripts/tanuki-word-gen/output/dictionary-run-<日時>
+# 少数を急ぎで作る場合は即時API（料金は2倍）
+npm run words:build -- generate --run <runフォルダ> --mode sync
+```
+
+run フォルダには `words.json`（対象語）、`stage1.json` / `stage2.json`（各段階の結果）、`final.json`（登録用）、`report.json`（作り直し・警告・Claudeの修正件数・概算費用）が出ます。`final.json` を下の Step 1 以降の手順でDBへ入れます。
+
+抽出は `wink-lemmatizer` で原形にそろえます（libraries → library）。complicated のように原形に戻すと意味が変わる語は、スクリプト内の `LEMMA_OVERRIDES` で見出し語を指定します。
+
 ## 対象テーブル
 
 事前に以下のmigrationがSupabaseへ適用されている必要があります。

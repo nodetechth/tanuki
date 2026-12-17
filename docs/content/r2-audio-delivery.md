@@ -26,6 +26,14 @@ Xserver DNSだけで完結している場合は、以下のどちらかを選び
 `r2.dev` は開発・確認用です。
 本番公開では、キャッシュやアクセス制御を扱いやすいcustom domainを使う方針にします。
 
+### 現在の構成（2026-12-17〜）
+
+- nodetech.jp のDNSはCloudflareで管理（ネームサーバー `david.ns.cloudflare.com` / `lana.ns.cloudflare.com`。ドメインの登録・更新はXserverのまま）。各サブドメイン（www / tanuki / peelzy / aisight / watchdog）はVercel、メールはGoogle WorkspaceのMX・DKIMをそのまま移した。Vercel向けのレコードはプロキシなし（DNS only）
+- 教材音声は公開バケット `tanuki-content` に置き、`https://audio.tanuki.nodetech.jp` で配信（R2 custom domain、TLS 1.2以上）
+- `.env.local` の `R2_PUBLIC_BASE_URL=https://audio.tanuki.nodetech.jp`。`npm run tts:articles:kokoro -- --upload true` はこのURLでDBへ書き込む
+- 開発用の `r2.dev` URLは移行前のもので、DBの音声URLはすべて新ドメインへ置き換え済み
+- 新しいサブドメインをVercelへつなぐときは、Xserverではなく Cloudflare のDNS画面にCNAMEを追加する（プロキシはオフ）
+
 ## 2. バケットとパス
 
 既存の `tanuki-audio` バケットを使う場合でも、教材音声と提出音声はprefixで分けます。

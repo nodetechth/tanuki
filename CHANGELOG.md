@@ -6,6 +6,11 @@
 - DBの7記事にKokoroの音声（US/UK）と文タイムスタンプを入れ、教材用の公開バケット `tanuki-content`（Cloudflare R2、r2.devの公開URL）へ配置。アプリで再生・文タップ再生・US/UK切り替えを確認
 - 記事本文の英語をタップしても文から再生されない不具合を修正（単語の長押し用の要素がタップを受け止めていた）
 - `npm run tts:articles:kokoro` を追加。US/UK音声と文タイムスタンプを作り、シャドーイングは記事のWPMに速度を合わせる。`--upload true` でR2へ、`--write-db true` でDBへ反映
+- nodetech.jp のDNS管理をXserverからCloudflareへ移行（サイト・メールの設定はそのまま移した）し、教材音声を `https://audio.tanuki.nodetech.jp`（R2 custom domain）から配信するよう変更。DBの7記事の音声URLを開発用のr2.dev URLから置き換え
+- Vercelの本番デプロイが12/16以降失敗していた問題を修正（管理用APIの `maxDuration` 600秒がHobbyプランの上限300秒を超えていた）
+- アプリアイコンを作成（LPのたぬきの顔をベクターで描き直し、`apps/mobile/assets/source/tanuki-icon.svg` から各サイズを書き出し）。起動画面とAndroidアイコンの背景色をクリーム色 `#FBF5EC` に変更
+- TestFlight準備: EASのproduction環境に `EXPO_PUBLIC_*` の環境変数を登録し、`eas.json` の本番ビルドがそれを読むよう設定
+- 単語辞書の生成モデルを見直し（`gpt-4.1-mini` は2027-01-14に提供終了）。9モデルを同じ10語で比較し、`gpt-6-luna` で意味・例文、`claude-sonnet-5-5` で用法の作成と誤り修正を行う2段階方式に決定。`npm run words:build`（記事からの単語抽出・2段階のBatch生成・AIを使わない機械チェック）を追加
 
 - リリース方針: シャドーイング添削を初回リリースから外し、無料アプリとして先に出す方針に変更。モバイルに `src/features.ts`（`shadowingFeedback` / `subscriptions`）を追加し、添削・課金のコードは残したまま画面から隠すように変更。
 - ネイティブ記事詳細: 添削が無効な間は、シャドーイングもリスニングと同じく「この記事を完了にチェックする」で完了を記録。添削結果・添削履歴・添削する人の選択は非表示にし、録音して聞き比べる案内を表示。

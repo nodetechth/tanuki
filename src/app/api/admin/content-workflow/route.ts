@@ -9,7 +9,8 @@ import { getRequestUser, isAdminUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
-export const maxDuration = 600;
+// Vercel Hobby プランの上限は300秒（600にするとデプロイ全体が失敗する）
+export const maxDuration = 300;
 
 const execFileAsync = promisify(execFile);
 const PROJECT_ROOT = process.cwd();

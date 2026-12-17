@@ -46,3 +46,7 @@ next-env.d.ts
 
 # supabase cli local link state
 /supabase/.temp/
+
+# 単語辞書の生成・比較の作業フォルダ（APIの生成結果。DB登録後は不要）
+/scripts/tanuki-word-gen/output/model-compare-*/
+/scripts/tanuki-word-gen/output/dictionary-run-*/
