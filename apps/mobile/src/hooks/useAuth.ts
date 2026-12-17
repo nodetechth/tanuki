@@ -36,6 +36,34 @@ function getAuthErrorMessage(message: string) {
   return normalizeAuthError(message);
 }
 
+function isRetryableAuthError(error: { message?: string; name?: string; status?: number } | null) {
+  if (!error) {
+    return false;
+  }
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    error.name === "AuthRetryableFetchError" ||
+    message.includes("network") ||
+    message.includes("fetch") ||
+    message.includes("connection")
+  );
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// メールやSafariから戻った直後は、iOSが古い通信をつかんで最初のリクエストが失敗することがある。
+// 通信エラーのときだけ、少し待って最大3回まで試す。
+async function withAuthRetry<T extends { error: { message?: string; name?: string; status?: number } | null }>(
+  run: () => Promise<T>,
+): Promise<T> {
+  let result = await run();
+  for (let attempt = 1; attempt < 3 && isRetryableAuthError(result.error); attempt += 1) {
+    await sleep(800 * attempt);
+    result = await run();
+  }
+  return result;
+}
+
 function getAuthUrlParam(url: URL, key: string) {
   const searchValue = url.searchParams.get(key);
   if (searchValue) {
@@ -83,6 +111,7 @@ export function useAuth(): AuthState {
 
     const authError = getAuthUrlParam(parsedUrl, "error_description") ?? getAuthUrlParam(parsedUrl, "error");
     if (authError) {
+      setMessage(null);
       setError(getAuthErrorMessage(authError));
       return;
     }
@@ -96,20 +125,30 @@ export function useAuth(): AuthState {
     const pendingRecovery = await AsyncStorage.getItem(passwordRecoveryPendingKey);
     const isRecoveryUrl = recoveryType || pendingRecovery === "true";
 
+    const client = supabase;
     if (code) {
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      const { error: exchangeError } = await withAuthRetry(() => client.auth.exchangeCodeForSession(code));
       if (exchangeError) {
-        await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+        // 通信エラーなら同じリンクをもう一度開けば再試行できるよう、処理済みの記録を消す
+        if (isRetryableAuthError(exchangeError)) {
+          await AsyncStorage.removeItem(lastHandledAuthUrlKey);
+        } else {
+          await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+        }
+        setMessage(null);
         setError(getAuthErrorMessage(exchangeError.message));
         return;
       }
     } else if (accessToken && refreshToken) {
-      const { error: setSessionError } = await supabase.auth.setSession({
-        access_token: accessToken,
-        refresh_token: refreshToken,
-      });
+      const { error: setSessionError } = await withAuthRetry(() =>
+        client.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        }),
+      );
       if (setSessionError) {
         await AsyncStorage.removeItem(passwordRecoveryPendingKey);
+        setMessage(null);
         setError(getAuthErrorMessage(setSessionError.message));
         return;
       }
@@ -117,6 +156,7 @@ export function useAuth(): AuthState {
       return;
     }
 
+    setError(null);
     if (isRecoveryUrl) {
       setPasswordRecovery(true);
       setMessage("新しいパスワードを設定してください。");

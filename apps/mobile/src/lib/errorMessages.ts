@@ -38,10 +38,8 @@ export function errorMessageFromUnknown(error: unknown, fallback: string, code: 
 }
 
 export function apiConnectionError(target: string, code: AppErrorCode = "E-API-001") {
-  return userError(
-    `${target}に接続できませんでした。通信環境を確認してください。ローカル検証中の場合は、Webアプリ/APIが起動しているか確認してください。`,
-    code,
-  );
+  const devHint = __DEV__ ? "ローカル検証中の場合は、Webアプリ/APIが起動しているか確認してください。" : "";
+  return userError(`${target}に接続できませんでした。通信環境を確認して、もう一度お試しください。${devHint}`, code);
 }
 
 export function normalizeAuthError(message: string) {
