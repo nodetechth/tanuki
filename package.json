@@ -16,7 +16,10 @@
     "mobile:dev-build:android": "cd apps/mobile && npx eas build --profile development --platform android",
     "mobile:typecheck": "npx tsc --noEmit --project apps/mobile/tsconfig.json",
     "tts:eval": "node scripts/tts-eval/generate.mjs",
+    "tts:compare": "node scripts/tts-eval/compare.mjs",
+    "tts:compare:serve": "python3 -m http.server 8787 --bind 127.0.0.1 --directory scripts/tts-eval/output",
     "tts:articles": "node scripts/content/generate-article-audio.mjs",
+    "tts:articles:kokoro": "node scripts/content/generate-kokoro-article-audio.mjs",
     "tts:articles:elevenlabs": "node scripts/content/generate-elevenlabs-listening-audio.mjs",
     "tts:listening:elevenlabs": "node scripts/content/generate-elevenlabs-listening-audio.mjs",
     "content:select-images": "node scripts/content/select-article-images.mjs",
@@ -53,6 +56,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.175.0"
   }
 }

@@ -25,7 +25,7 @@
 3. JSONの形式と記事量を確認する
 4. ローカル画面で見え方を確認する
 5. Unsplash候補から記事画像URLを自動選定する
-6. Shadowing教材とListening教材はElevenLabsでUS/UK音声と文タイムスタンプを生成する
+6. Shadowing教材とListening教材はKokoroでUS/UK音声と文タイムスタンプを生成する（Step 9-0）
 7. 音声を聞いて確認する
 8. 問題なければ音声をR2などへアップロードする
 9. JSONの `audioUrl` / `audioSources` を更新する
@@ -341,7 +341,48 @@ npm run tts:articles -- --input templates/listening-articles.batch.template.json
 
 注意: `npm run tts:articles` はOpenAI TTS用です。`contentType=shadowing` の音声生成に使います。`contentType=listening` で `tts.provider=elevenlabs` の記事はスキップされます。リスニング教材は次のStepでElevenLabsを使って作ります。
 
-## Step 9-2. Shadowing/Listening音声をElevenLabsで生成する
+## Step 9-0. Shadowing/Listening音声をKokoroで生成する（標準・2026-12-17〜）
+
+教材音声はKokoro-82Mで作ります。手元のMacで動くので、APIキーも費用も不要です。
+初回だけ `scripts/tts-eval/README.md` の「Kokoro の準備」でPython環境を作ってください。
+
+1記事につき、アメリカ英語（`af_heart`）とイギリス英語（`bf_emma`）の2本と、文ごとの開始・終了秒を作ります。
+Shadowing教材は記事の `wpm` に合うよう、読み上げ速度を自動で調整します（数回作り直して目標に一番近いものを採用）。
+
+まず手元で作って聞いて確認します（アップロードもDB更新もしません）。
+
+```bash
+npm run tts:articles:kokoro -- --input templates/listening-articles.2026-12-batch-001.json
+```
+
+DBに入っている記事から作る場合（文分割が無い記事は、英語・日本語を文末で分けて対応づけます）:
+
+```bash
+npm run tts:articles:kokoro -- --from-db true
+```
+
+問題なければ、R2へアップロードしてURLを記事に入れます。
+
+```bash
+npm run tts:articles:kokoro -- --input templates/listening-articles.2026-12-batch-001.json --upload true
+```
+
+DBの記事を直接更新する場合（アップロードと同時に `audio_sources`・文タイムスタンプを保存）:
+
+```bash
+npm run tts:articles:kokoro -- --from-db true --upload true --write-db true
+```
+
+必要な `.env.local` の設定:
+
+- `R2_PUBLIC_BASE_URL`: 教材音声の公開URL（例: `https://audio.tanuki.nodetech.jp`）。音声URLは `<これ>/content/<種類>/<記事ID>/<記事ID>-us-kokoro-82m.mp3` になります
+- `R2_CONTENT_BUCKET`: 教材音声を置く公開バケット名。録音提出（非公開）の `tanuki-audio` とは分けます
+- `R2_CONTENT_ACCESS_KEY_ID` / `R2_CONTENT_SECRET_ACCESS_KEY`: 教材用バケットだけに書き込めるR2 APIトークン（Object Read & Write、バケットを教材用に限定）。録音保存用のトークン（`CLOUDFLARE_R2_*`、本番でも使用中）は変えません
+- `CLOUDFLARE_R2_ENDPOINT` は録音提出と同じものを使います
+
+声を変えたい場合は `KOKORO_US_VOICE` / `KOKORO_UK_VOICE`、または記事JSONの `tts.kokoroVoices.us/uk` で指定します。
+
+## Step 9-2. （予備）Shadowing/Listening音声をElevenLabsで生成する
 
 Shadowing教材とListening教材は、1記事につき以下の2つを作ります。
 

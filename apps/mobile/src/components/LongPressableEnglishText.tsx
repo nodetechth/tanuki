@@ -45,6 +45,8 @@ export function LongPressableEnglishText({
           <Text
             key={`${part.text}-${index}`}
             onLongPress={() => onLongPressWord(normalizedWord)}
+            // 単語ごとのTextがタップを受け取ると親のonPressへ届かないため、通常タップも渡す
+            onPress={onPress}
             suppressHighlighting
             style={isHighlighted ? highlightStyle : markerStyle}
           >

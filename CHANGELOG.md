@@ -2,6 +2,11 @@
 
 ## 2026-12-17
 
+- 教材音声のTTSをKokoro-82M（手元で生成・無料）に決定。ElevenLabs v2/v4・Fish S3 Pro・Higgs・Qwen3-TTS・Kokoroを、US/UKの声・文タイムスタンプ・速度指定・商用利用の条件と公開ランキングで比較した（`scripts/tts-eval/`）
+- DBの7記事にKokoroの音声（US/UK）と文タイムスタンプを入れ、教材用の公開バケット `tanuki-content`（Cloudflare R2、r2.devの公開URL）へ配置。アプリで再生・文タップ再生・US/UK切り替えを確認
+- 記事本文の英語をタップしても文から再生されない不具合を修正（単語の長押し用の要素がタップを受け止めていた）
+- `npm run tts:articles:kokoro` を追加。US/UK音声と文タイムスタンプを作り、シャドーイングは記事のWPMに速度を合わせる。`--upload true` でR2へ、`--write-db true` でDBへ反映
+
 - リリース方針: シャドーイング添削を初回リリースから外し、無料アプリとして先に出す方針に変更。モバイルに `src/features.ts`（`shadowingFeedback` / `subscriptions`）を追加し、添削・課金のコードは残したまま画面から隠すように変更。
 - ネイティブ記事詳細: 添削が無効な間は、シャドーイングもリスニングと同じく「この記事を完了にチェックする」で完了を記録。添削結果・添削履歴・添削する人の選択は非表示にし、録音して聞き比べる案内を表示。
 - 完了記録API: `/api/listening/state` に `shadowingCompleted` を追加し、`user_listening_articles.shadowing_completed_at` を完了チェック時に更新できるように変更。
