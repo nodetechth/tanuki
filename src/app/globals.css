@@ -127,6 +127,20 @@ a {
   margin: 0;
 }
 
+.legal-stack ul {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+  list-style: disc;
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.legal-stack p + ul,
+.legal-stack ul + p {
+  margin-top: 8px;
+}
+
 .legal-stack a {
   color: var(--blue-strong);
   text-decoration: underline;

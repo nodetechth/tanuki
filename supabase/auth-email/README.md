@@ -14,8 +14,11 @@ curl -X PATCH -H "Authorization: Bearer $T" -H "Content-Type: application/json" 
 
 ダッシュボードの Authentication → Emails から直接編集してもよいですが、その場合はこのファイルも合わせて更新してください。
 
-## 送信者名について
+## 送信元（2026-12-17〜）
 
-送信者名（今は「Supabase Auth」）と送信元アドレスは、Supabase標準のメール送信では変えられません。
-変えるには Authentication → Emails → SMTP Settings で独自のSMTPを設定します。
-Supabase標準の送信は1時間あたりの送信数が少なく（開発向け）、本番公開前に独自SMTPへ切り替える必要があります。
+- 送信は Resend 経由（SMTP: `smtp.resend.com:465`、ユーザー名 `resend`）。送信者名「Tanuki」、送信元 `noreply@tanuki.nodetech.jp`
+- Resend のドメイン `tanuki.nodetech.jp`（東京リージョン）。DKIM / SPF / DMARC のレコードは Cloudflare の DNS に追加済み（コメント「Resend (Tanuki auth mail)」）
+- SMTPのパスワードは、Resend の送信専用キー「Tanuki Supabase SMTP (send only)」（tanuki.nodetech.jp からの送信のみ可能）。Supabase にだけ登録しており、手元には残していない。作り直す場合は Resend で同じ権限のキーを作り、Supabase の SMTP Settings に入れ直す
+- `.env.local` の `RESEND_API_KEY` は Full access のキー（ドメイン追加などの管理用）。Supabase には使わない
+- 送信上限は Supabase 側で 1時間100通。Resend の無料プランは月3,000通・1日100通まで
+- 他のアプリ（Peelzy など）は、それぞれのサブドメイン（例: `noreply@peelzy.nodetech.jp`）で別に登録する

@@ -4,8 +4,20 @@
     {
       "name": "tts-compare",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "tts:compare:serve"],
+      "runtimeArgs": [
+        "run",
+        "tts:compare:serve"
+      ],
       "port": 8787
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
     }
   ]
 }

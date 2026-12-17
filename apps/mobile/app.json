@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "jp.nodetech.tanuki",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMicrophoneUsageDescription": "Tanukiで録音練習を行うためにマイクを使用します。"
