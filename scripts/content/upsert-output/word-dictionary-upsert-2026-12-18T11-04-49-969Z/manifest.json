@@ -1,0 +1,17 @@
+{
+  "runId": "word-dictionary-upsert-2026-12-18T11-04-49-969Z",
+  "inputPath": "/Users/hiro/Downloads/1_tanuki/scripts/tanuki-word-gen/output/dictionary-run-2026-12-17T09-03-15-629Z/final.json",
+  "outputDir": "/Users/hiro/Downloads/1_tanuki/scripts/content/upsert-output/word-dictionary-upsert-2026-12-18T11-04-49-969Z",
+  "generatedAt": "2026-12-18T11:04:49.970Z",
+  "dryRun": false,
+  "totalWords": 342,
+  "duplicateHeadwords": [],
+  "missingWords": [],
+  "missingCommonScenes": [],
+  "missingUsage": [],
+  "wordRows": 342,
+  "legacyExampleRows": 0,
+  "expectedDefinitionExamples": "Each definition needs at least one casual or business example.",
+  "expectedCommonScenes": "Each definition should include common_scenes as short meaning-specific UI tags for よく使う場面.",
+  "status": "completed"
+}
